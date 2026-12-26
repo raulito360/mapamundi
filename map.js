@@ -1,0 +1,264 @@
+// The map: projects each region, draws it on a canvas, and works out which country or suburb was tapped.
+const GeoMap = (() => {
+  const VIEWS = { // centre of the projection, and points that must fit in view
+    africa: {c: [18, 2], fit: [[-26, 15], [-18, 28], [52, 12], [58, -20], [10, 38], [20, -36]]},
+    europe: {c: [15, 53], fit: [[-25, 64], [-10, 36], [35, 34], [46, 43], [42, 66], [28, 71.5]]},
+    asia: {c: [88, 28], fit: [[26, 40], [35, 29], [44, 11], [146, 44], [141, -9], [95, -8], [70, 55], [120, 54]]},
+    namerica: {c: [-95, 40], fit: [[-168, 66], [-54, 48], [-59, 11], [-83, 7], [-120, 73], [-70, 77]]},
+    samerica: {c: [-60, -22], fit: [[-82, 6], [-35, -7], [-70, -56], [-72, 13], [-50, -34]]},
+    oceania: {c: [165, -15], fit: [[113, -25], [130, -10], [146, -44], [178, -47], [-171, -14], [134, 9], [168, 15]]},
+    world: {fit: [[-168, 0], [190, 0], [11, 80], [11, -56]]},
+  };
+  const HOME = {KI: [173, 1.4]}; // where to put the marker when the largest island is not where people live
+  const cv = document.getElementById('map'), ctx = cv.getContext('2d');
+  const calm = matchMedia('(prefers-reduced-motion:reduce)');
+  const isPerth = region => region.startsWith('perth');
+  // Geometry of the world or of Perth, worked out when first needed
+  const sets = {};
+  function shapesOf(perth) {
+    const key = perth ? 'perth' : 'world'; if (sets[key]) return sets[key];
+    const T = perth ? PERTH : WORLD, all = {};
+    for (const f of topojson.feature(T, perth ? T.objects.places : T.objects.countries).features) {
+      const polys = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).map(c => ({type: 'Polygon', coordinates: c}));
+      const main = polys.reduce((a, b) => d3.geoArea(b) > d3.geoArea(a) ? b : a);
+      all[f.id] = {id: f.id, geo: f, polys, main, at: HOME[f.id] || d3.geoCentroid(main)};
+    }
+    return sets[key] = {all, lands: topojson.feature(T, T.objects.other).features, water: perth && topojson.feature(T, T.objects.water)};
+  }
+  const cache = {};
+  let S, view = {k: 1, x: 0, y: 0}, home = view, W = 0, H = 0, dpr = 1, col = {}, tags = [], fly = 0, queued = 0, hover = null, cross = false;
+  const api = {style: () => ({fill: 'land'}), region: 'world', onTap: null, canHover: () => true, side: 0, ringed: () => true, want: () => null};
+
+  // The roomiest spot inside a shape for its label: scan rows and keep the widest stretch that is also tall enough
+  function spot(rings, [[x0, y0], [x1, y1]]) {
+    const N = 30, dy = (y1 - y0) / N, rows = [];
+    for (let r = 0; r < N; r++) {
+      const y = y0 + (r + .5) * dy, xs = [];
+      for (const ring of rings) for (let i = 1; i < ring.length; i++) {const a = ring[i - 1], b = ring[i]; if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]))}
+      xs.sort((a, b) => a - b); rows.push(xs.flatMap((x, i) => i % 2 || xs[i + 1] === undefined ? [] : [[x, xs[i + 1]]]));
+    }
+    let best = null; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, diag = Math.hypot(x1 - x0, y1 - y0);
+    rows.forEach((row, r) => {for (const [a, b] of row) {
+      const m = (a + b) / 2, has = q => rows[q]?.some(([l, h]) => l <= m && m <= h); let u = 0, d = 0;
+      while (has(r - u - 1)) u++; while (has(r + d + 1)) d++;
+      const h = (2 * Math.min(u, d) + 1) * dy, y = y0 + (r + .5) * dy, score = Math.min(b - a, h * 3) * (1 - .4 * Math.hypot(m - cx, y - cy) / diag);
+      if (!best || score > best.score) best = {score, c: [m, y], lw: b - a, lh: h};
+    }});
+    return best;
+  }
+  function project(region) {
+    if (cache[region]) return cache[region];
+    const perth = isPerth(region), v = VIEWS[region], {all, lands, water} = shapesOf(perth);
+    const p = perth ? d3.geoMercator().rotate([-115.95, 0]).center([0, -32]).scale(50000) : region === 'world' ? d3.geoNaturalEarth1().rotate([-11, 0]).scale(400) : d3.geoAzimuthalEqualArea().rotate([-v.c[0], -v.c[1]]).scale(1000).clipAngle(110);
+    p.translate([0, 0]).precision(perth ? 0 : .3);
+    const gp = d3.geoPath(p), P = g => {const q = new Path2D(); d3.geoPath(p, q)(g); return q};
+    const items = Object.values(all).map(s => {
+      const c = p(s.at), box = gp.bounds(s.geo), mb = gp.bounds(s.main), sp = !HOME[s.id] && isFinite(mb[0][0]) && spot(s.main.coordinates.map(r => r.map(q => p(q))), mb);
+      return {id: s.id, path: P(s.geo), box, c: sp ? sp.c : c, lw: sp ? sp.lw : 0, lh: sp ? sp.lh : 0, mid: HOME[s.id] ? c : [(mb[0][0] + mb[1][0]) / 2, (mb[0][1] + mb[1][1]) / 2], w: mb[1][0] - mb[0][0], h: mb[1][1] - mb[0][1],
+        parts: s.polys.map(g => gp.bounds(g)).filter(b => isFinite(b[0][0]))};
+    }).filter(i => isFinite(i.box[0][0]));
+    const pts = perth ? items.filter(i => api.ringed(i.id, region)).flatMap(i => i.box) : v.fit.map(q => p(q));
+    const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+    return cache[region] = {region, items, by: Object.fromEntries(items.map(i => [i.id, i])), terr: lands.map(f => ({name: f.properties.name, path: P(f), box: gp.bounds(f)})).filter(t => isFinite(t.box[0][0])),
+      grat: perth ? null : P(d3.geoGraticule().step([15, 15])()), water: water && P(water), perth, frame: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]};
+  }
+  const fitBox = ([a, b, c, d], pad) => {const k = Math.min((W - 2 * pad) / (c - a), (H - top - 2 * pad) / (d - b)); return {k, x: W / 2 - k * (a + c) / 2, y: (H + top) / 2 - k * (b + d) / 2}};
+  const css = n => {const e = document.createElement('i'); e.style.color = `var(--${n})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c};
+  let hatch = null;
+  function readColors() {
+    for (const n of ['sea', 'grat', 'land', 'terr', 'coast', 'p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'bad', 'target', 'ink', 'card', 'good']) col[n] = css(n);
+    for (let i = 0; i < 6; i++) {const e = document.createElement('i'); e.style.color = `color-mix(in srgb,var(--p${i}) 45%,var(--land))`; document.body.append(e); col['t' + i] = getComputedStyle(e).color; e.remove()}
+    const h = document.createElement('canvas'); h.width = h.height = 12; const g = h.getContext('2d');
+    g.fillStyle = col.land; g.fillRect(0, 0, 12, 12); g.strokeStyle = col.bad; g.lineWidth = 4; g.beginPath(); g.moveTo(-3, 9); g.lineTo(9, -3); g.moveTo(3, 15); g.lineTo(15, 3); g.stroke();
+    hatch = h; draw();
+  }
+  const draw = () => {if (!queued) queued = requestAnimationFrame(paint)};
+  const small = i => Math.max(i.w, i.h) * view.k < (S.perth ? 5 : 14); // too small to see or hit: gets a marker
+  const ring = () => S.region === 'world' ? Math.min(9, 5 + 2 * Math.log2(Math.max(1, view.k / home.k))) : 9;
+
+  let halo = '', placed = [], top = 0; // top: height of the search bar over the map
+  function label(text, x, y, w, h, size) { // returns false if it doesn't fit
+    ctx.font = `600 ${size}px Barlow,sans-serif`;
+    let lines = [text];
+    if (ctx.measureText(text).width > w && text.includes(' ')) {
+      const ws = text.split(' '); let best = null;
+      for (let i = 1; i < ws.length; i++) {const l = [ws.slice(0, i).join(' '), ws.slice(i).join(' ')], m = Math.max(...l.map(t => ctx.measureText(t).width)); if (!best || m < best.m) best = {l, m}}
+      lines = best.l;
+    }
+    if (Math.max(...lines.map(t => ctx.measureText(t).width)) > w || lines.length * size * .8 > h) return size > 12 ? label(text, x, y, w, h, 12) : false;
+    const hw = Math.max(...lines.map(t => ctx.measureText(t).width)) / 2 + 2, hh = lines.length * size * .5;
+    if (placed.some(b => Math.abs(b[0] - x) < b[2] + hw && Math.abs(b[1] - y) < b[3] + hh)) return false;
+    placed.push([x, y, hw, hh]);
+    lines.forEach((t, i) => {const ly = y + (i - (lines.length - 1) / 2) * size * 1.05; if (halo) {ctx.strokeStyle = halo; ctx.lineWidth = 5; ctx.strokeText(t, x, ly)} ctx.fillText(t, x, ly)});
+    return true;
+  }
+  function paint() {
+    queued = 0; if (!S || !W) return;
+    const {k, x, y} = view, z = dpr * k;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = col.sea; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(z, 0, 0, z, dpr * x, dpr * y); ctx.lineJoin = 'round';
+    if (S.grat) {ctx.strokeStyle = col.grat; ctx.lineWidth = 1 / k; ctx.stroke(S.grat)}
+    const seen = b => b[1][0] * k + x > -20 && b[0][0] * k + x < W + 20 && b[1][1] * k + y > -20 && b[0][1] * k + y < H + 20;
+    ctx.strokeStyle = col.coast; ctx.lineWidth = 1 / k;
+    ctx.fillStyle = col.terr;
+    for (const t of S.terr) if (seen(t.box)) {ctx.fill(t.path); ctx.stroke(t.path)}
+    const pat = ctx.createPattern(hatch, 'repeat'); pat.setTransform(new DOMMatrix().scale(1 / k));
+    const paintOf = s => s.fill === 'hatch' ? pat : col[s.fill] || s.fill;
+    const vis = S.items.filter(i => seen(i.box)), st = new Map(vis.map(i => [i, api.style(i.id)]));
+    for (const i of vis) {ctx.fillStyle = paintOf(st.get(i)); ctx.fill(i.path); ctx.stroke(i.path)}
+    const strong = i => (i.id === hover && api.canHover()) || st.get(i).strong;
+    if (S.water) {ctx.fillStyle = col.sea; ctx.fill(S.water)}
+    for (const i of vis) if (strong(i)) {
+      if (st.get(i).strong) {ctx.strokeStyle = '#fff'; ctx.lineWidth = 6 / k; ctx.stroke(i.path)}
+      ctx.strokeStyle = '#12262d'; ctx.lineWidth = 2.4 / k; ctx.stroke(i.path);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const i of vis) {
+      const s = st.get(i), px = i.c[0] * k + x, py = i.c[1] * k + y;
+      if (small(i) && (s.strong || (!S.perth && api.ringed(i.id)))) {
+        ctx.beginPath(); ctx.arc(px, py, s.strong ? ring() + 4 : ring(), 0, 7);
+        ctx.fillStyle = s.fill === 'hatch' ? col.bad : col[s.fill]; ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = s.strong ? 7 : 4; ctx.stroke();
+        ctx.strokeStyle = '#12262d'; ctx.lineWidth = s.strong ? 3 : strong(i) ? 2.6 : 1.6; ctx.stroke();
+      }
+    }
+    placed = [];
+    for (const i of [...vis].sort((a, b) => b.lw * b.lh - a.lw * a.lh)) {
+      const s = st.get(i), at = [i.c[0] * k + x, i.c[1] * k + y, i.lw * k * 1.08, i.lh * k * 1.4]; if (!(s.label || s.mark) || small(i)) continue;
+      halo = s.fill === 'hatch' ? col.land : ''; ctx.fillStyle = s.fill === 'land' || halo ? col.ink : '#12262d';
+      if (!(s.label && label((s.mark || '') + s.label, ...at, 14)) && s.mark) label(s.mark.trim(), ...at, 14);
+    }
+    for (const t of tags) {
+      const c = t.id ? S.by[t.id]?.c : t.p; if (!c) continue;
+      ctx.font = '700 15px Barlow,sans-serif';
+      const w = ctx.measureText(t.text).width + 20, px = c[0] * k + x, py = c[1] * k + y;
+      if (px < -40 || px > W + 40 || py < -40 || py > H + 60) continue;
+      const bx = Math.max(6, Math.min(W - w - 6, px - w / 2)), up = py > 56, by = up ? py - 44 : py + 14;
+      ctx.fillStyle = t.bad ? col.bad : col.ink;
+      ctx.beginPath(); ctx.roundRect(bx, by, w, 30, 6); ctx.fill();
+      ctx.beginPath(); if (up) {ctx.moveTo(px - 7, by + 29); ctx.lineTo(px + 7, by + 29); ctx.lineTo(px, py - 4)} else {ctx.moveTo(px - 7, by + 1); ctx.lineTo(px + 7, by + 1); ctx.lineTo(px, py + 4)} ctx.fill();
+      ctx.fillStyle = col.card; ctx.fillText(t.text, bx + w / 2, by + 15.5);
+    }
+    if (cross) {ctx.strokeStyle = col.target; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W / 2 - 14, H / 2); ctx.lineTo(W / 2 + 14, H / 2); ctx.moveTo(W / 2, H / 2 - 14); ctx.lineTo(W / 2, H / 2 + 14); ctx.stroke()}
+  }
+
+  const clamp = v => {
+    const k = Math.max(home.k * .7, Math.min(home.k * 60, v.k)), [a, b, c, d] = S.frame;
+    const f = k / v.k, x = W / 2 - (W / 2 - v.x) * f, y = H / 2 - (H / 2 - v.y) * f;
+    return {k, x: Math.min(W / 2 - a * k, Math.max(W / 2 - c * k, x)), y: Math.min(H / 2 - b * k, Math.max(H / 2 - d * k, y))};
+  };
+  const set = v => {view = clamp(v); draw()};
+  function go(to, ms = 550) {
+    cancelAnimationFrame(fly); to = clamp(to);
+    if (calm.matches || !ms) {view = to; draw(); return}
+    const from = view, t0 = performance.now(), ca = [(W / 2 - from.x) / from.k, (H / 2 - from.y) / from.k], cb = [(W / 2 - to.x) / to.k, (H / 2 - to.y) / to.k];
+    const step = t => {
+      const u = Math.min(1, Math.max(0, (t - t0) / ms)), e = u < .5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2, k = from.k * (to.k / from.k) ** e;
+      const s = Math.abs(to.k - from.k) < 1e-6 * from.k ? e : (1 / from.k - 1 / k) / (1 / from.k - 1 / to.k);
+      const cx = ca[0] + (cb[0] - ca[0]) * s, cy = ca[1] + (cb[1] - ca[1]) * s;
+      view = {k, x: W / 2 - cx * k, y: H / 2 - cy * k}; paint();
+      if (u < 1) fly = requestAnimationFrame(step); else view = to;
+    };
+    fly = requestAnimationFrame(step);
+  }
+  const zoomAt = (f, px = W / 2, py = H / 2, ms = 0) => {const k = Math.max(home.k * .7, Math.min(home.k * 60, view.k * f)), g = k / view.k, v = {k, x: px - (px - view.x) * g, y: py - (py - view.y) * g}; ms ? go(v, ms) : set(v)};
+
+  // What is at a screen point: {id}, {name} for a territory, {crowd: zoom} where it is too tight to tell, or null for open sea.
+  // `want` is the country a quiz asks for. Fingers are blunt, so a near miss on a tiny one still counts.
+  function pick(px, py, touch, want) {
+    const {k, x, y} = view, mx = (px - x) / k, my = (py - y) / k, deep = view.k > home.k * 25;
+    const inside = i => mx >= i.box[0][0] && mx <= i.box[1][0] && my >= i.box[0][1] && my <= i.box[1][1];
+    const gap = b => Math.hypot(Math.max(b[0][0] - mx, 0, mx - b[1][0]), Math.max(b[0][1] - my, 0, my - b[1][1])) * k;
+    const size = b => Math.max(b[1][0] - b[0][0], b[1][1] - b[0][1]) * k;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const over = S.items.find(i => inside(i) && ctx.isPointInPath(i.path, mx, my));
+    if (S.perth && over) {const s = Math.min(over.w, over.h) * k; if (s < (touch ? 22 : 9) && !deep) return {crowd: Math.max(2, Math.min(8, 48 / s))}}
+    if (over && (over.id === want || S.perth)) return {id: over.id};
+    const away = i => Math.hypot(i.c[0] * k + x - px, i.c[1] * k + y - py), mine = over && !small(over) ? away(over) : 1e9; // the nearer centre wins
+    const reach = over && !small(over) ? (touch ? (want ? 20 : 14) : want ? 12 : 9) : touch ? 24 : 14;
+    const near = S.items.filter(i => !S.perth && small(i) && api.ringed(i.id)).map(i => ({i, d: away(i)})).filter(m => m.d < reach && (m.d < mine || m.i.id === want)).sort((a, b) => a.d - b.d);
+    const tight = i => Math.max(i.w, i.h) * k < 34, w = want && S.by[want]; // `w`: small, but perhaps big enough to have no marker
+    const beside = touch && !deep && w && tight(w) && w.parts.some(b => gap(b) < 8);
+    if (near.length) {
+      if (near[0].i.id !== want && beside) return {crowd: 2.4};
+      if (near[0].i.id !== want && near[1] && near[1].d - near[0].d < (touch ? 8 : 4) && !deep) return {crowd: 3.2};
+      return {id: near[0].i.id};
+    }
+    if (w && Math.max(w.w, w.h) * k < 40 && w.parts.some(b => gap(b) < (touch ? 8 : 4)) && !(over && Math.max(over.w, over.h) < 1.5 * Math.max(w.w, w.h))) return {id: want};
+    if (over && beside) return {crowd: 2.4};
+    if (over && touch && !deep && tight(over) && S.items.some(i => i !== over && tight(i) && api.ringed(i.id) && i.parts.some(b => gap(b) < 3))) return {crowd: 2.4};
+    if (over) return {id: over.id};
+    const terr = S.terr.find(t => inside(t) && ctx.isPointInPath(t.path, mx, my));
+    let best = null, bd = touch ? 16 : 9;
+    if (!S.perth) for (const i of S.items) for (const b of i.parts) {if (size(b) > 40) continue; const d = gap(b); if (d < bd) {bd = d; best = i}}
+    return terr ? {name: terr.name} : best ? {id: best.id} : null;
+  }
+  function tap(px, py, touch) {
+    const h = pick(px, py, touch, api.want());
+    if (h?.crowd) {goal = null; zoomAt(h.crowd, px, py, 350); api.onCrowd?.(); return}
+    api.onTap?.(h, [(px - view.x) / view.k, (py - view.y) / view.k]);
+  }
+
+  // Pointer, wheel and keys
+  const pts = new Map(); let start = null, moved = false;
+  const xy = e => {const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]};
+  cv.addEventListener('pointerdown', e => {cancelAnimationFrame(fly); cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, xy(e)); if (pts.size === 1) {start = xy(e); moved = false} else moved = true});
+  cv.addEventListener('pointermove', e => {
+    const p = xy(e), o = pts.get(e.pointerId);
+    if (!o) {if (e.pointerType === 'mouse') {const h = api.canHover() ? pick(...p) : null, id = h?.id || null; cv.classList.toggle('hit', !!id); if (id !== hover) {hover = id; draw()}} return}
+    if (pts.size === 1) {
+      if (!moved && Math.hypot(p[0] - start[0], p[1] - start[1]) < (e.pointerType === 'mouse' ? 4 : 9)) return;
+      moved = true; cv.classList.add('drag'); set({k: view.k, x: view.x + p[0] - o[0], y: view.y + p[1] - o[1]}); pts.set(e.pointerId, p);
+    } else {
+      const q = [...pts].find(([i]) => i !== e.pointerId)[1], f = Math.hypot(p[0] - q[0], p[1] - q[1]) / Math.max(1, Math.hypot(o[0] - q[0], o[1] - q[1]));
+      const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], n = [(o[0] + q[0]) / 2, (o[1] + q[1]) / 2];
+      pts.set(e.pointerId, p); set({k: view.k, x: view.x + m[0] - n[0], y: view.y + m[1] - n[1]}); zoomAt(f, ...m);
+    }
+  });
+  const up = e => {if (!pts.delete(e.pointerId)) return; cv.classList.remove('drag'); if (!pts.size && !moved && e.type === 'pointerup') tap(...xy(e), e.pointerType !== 'mouse')};
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('pointerleave', () => {if (hover) {hover = null; draw()}});
+  cv.addEventListener('wheel', e => {e.preventDefault(); cancelAnimationFrame(fly); zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 20 : 1) * (e.ctrlKey ? .01 : .0018)), ...xy(e))}, {passive: false});
+  cv.addEventListener('keydown', e => {
+    const mv = {ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60]}[e.key];
+    if (mv) set({k: view.k, x: view.x + mv[0], y: view.y + mv[1]});
+    else if (e.key === '+' || e.key === '=') zoomAt(1.5); else if (e.key === '-') zoomAt(1 / 1.5);
+    else if (e.key === 'Enter' && cross) {e.stopPropagation(); tap(W / 2, H / 2)} else return;
+    cross = true; e.preventDefault(); draw();
+  });
+  cv.addEventListener('focus', () => {if (cv.matches(':focus-visible') && !pts.size) {cross = true; draw()}});
+  for (const n of ['blur', 'pointerdown']) cv.addEventListener(n, () => {cross = false; draw()});
+
+  const resize = new ResizeObserver(() => {
+    const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return;
+    const was = W && {k: view.k / home.k, c: [(W / 2 - view.x) / view.k, (H / 2 - view.y) / view.k]};
+    W = r.width; H = r.height; dpr = Math.min(3, devicePixelRatio || 1); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    if (!S) return;
+    cancelAnimationFrame(fly); home = fitBox(S.frame, 14);
+    if (goal) focusOn(...goal, 0); else if (was && Math.abs(was.k - 1) > .02) {const k = home.k * was.k; view = clamp({k, x: W / 2 - was.c[0] * k, y: H / 2 - was.c[1] * k})} else view = home;
+    paint();
+  });
+  let goal = null; // last country zoomed to, so a resize keeps it centred
+  function focusOn(id, room = 5, ms = 650) {
+    const i = S.by[id]; if (!i) return; goal = [id, room];
+    const others = S.items.filter(o => o !== i).map(o => Math.hypot(o.c[0] - i.mid[0], o.c[1] - i.mid[1])).sort((a, b) => a - b);
+    const r = Math.max(Math.max(i.w, i.h) * room / 2, others[2] * 1.15), k = Math.max(home.k, Math.min(home.k * 14, Math.min(W, H) / (2 * r)));
+    if (k < home.k * 1.05 && !api.side) return go(home, ms);
+    go({k, x: (W - api.side) / 2 - i.mid[0] * k, y: H / 2 - i.mid[1] * k}, ms);
+  }
+  new MutationObserver(readColors).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+  matchMedia('(prefers-color-scheme:dark)').addEventListener('change', readColors);
+  document.fonts?.ready.then(draw); document.fonts?.load('600 14px Barlow').then(draw, () => {});
+  cv.addEventListener('pointerdown', () => goal = null); cv.addEventListener('wheel', () => goal = null, {passive: true});
+
+  return Object.assign(api, {
+    init() {readColors(); resize.observe(cv)},
+    show(region) {api.region = region; S = project(region); goal = null; tags = []; hover = null; if (W) {home = fitBox(S.frame, 14); view = home; paint()}},
+    room(t) {if (t === top) return; top = t; if (S && W) {goal = null; home = fitBox(S.frame, 14); view = home; draw()}},
+    fit: (ms) => {goal = null; go(home, ms)}, focus: focusOn, draw,
+    tags: t => {tags = t; draw()},
+    screen: id => {const i = S.by[id]; return i && [i.c[0] * view.k + view.x, i.c[1] * view.k + view.y]},
+    visible: id => {const p = api.screen(id); return p && p[0] > 10 && p[0] < W - 10 && p[1] > 10 && p[1] < H - 10},
+    dist: (a, b) => {const {all} = shapesOf(a.startsWith('p-')); return d3.geoDistance(all[a].at, all[b].at)}, pick, wide: () => view.k < home.k * 2,
+  });
+})();
