@@ -104,7 +104,7 @@ function home() {
   <div><button type="button" class="go" data-do="quiz">Start quiz</button>${best ? `<p style="margin-top:8px">Your best: ${P.len === 't60' ? `${best[0]} in 60 seconds` : `${best[0]}% first try in ${time(best[1])}`}</p>` : ''}</div>
   <details><summary>About and progress</summary>
   <p>✓ marks what you know: you got it right on several days. Correct answers come back after 1, 3, 7, 16 and 35 days, and misses come back the same day. In a quiz, places turn white once you get them right.</p>
-  <p>${perth ? 'The set is the 350 suburbs and localities of the 30 councils in metropolitan Perth. A few places with almost no addresses, such as national parks, are left out. Boundaries are from Geoscape Administrative Boundaries, November 2026 (CC BY 4.0). Water is from Overture Maps and OpenStreetMap contributors (ODbL).'
+  <p>${perth ? 'The set is the 350 suburbs and localities of the 30 councils in metropolitan Perth. A few places with almost no addresses, such as national parks, are left out. Most of the suburb facts come from Wikipedia. Boundaries are from Geoscape Administrative Boundaries, November 2026 (CC BY 4.0). Water is from Overture Maps and OpenStreetMap contributors (ODbL).'
     : 'The set is the 193 UN members plus Vatican City, Palestine, Kosovo and Taiwan. Borders are from Natural Earth, capitals, areas, languages and neighbours from the mledoze/countries dataset (ODbL), flags from flag-icons.'}</p>
   <p>${sync === 'account' ? 'Progress is saved to your account.' : 'Progress is saved in this browser.'}</p>
   <button type="button" data-do="erase">Erase my progress</button></details>
@@ -130,12 +130,14 @@ function wall() {
 function card(id) {
   open = id; const el = $('#card'); el.hidden = !id; GeoMap.side = id && innerWidth > 760 ? 372 : 0; GeoMap.draw(); if (!id) return;
   const c = C[id], perth = c.post !== undefined, lv = s => `${SUBJ[s]} ${[1, 2, 3, 4, 5].map(n => `<i class="${box(id, s) >= n ? 'f' : ''}"></i>`).join('')}`;
-  el.innerHTML = `<div class="top">${perth ? '' : flag(id, 76)}<div><h2>${esc(c.name)}</h2>${c.full !== c.name ? `<p>${esc(c.full)}</p>` : ''}</div><button type="button" class="x" data-do="close" aria-label="Close">×</button></div>${perth ? suburbFacts(c) : facts(c) + didYouKnow(id)}
+  el.innerHTML = `<div class="top">${perth ? '' : flag(id, 76)}<div><h2>${esc(c.name)}</h2>${c.full !== c.name ? `<p>${esc(c.full)}</p>` : ''}</div><button type="button" class="x" data-do="close" aria-label="Close">×</button></div>${perth ? suburbFacts(c) : facts(c)}${didYouKnow(id)}
   <div class="lv">${(perth ? ['p'] : ['c', 'k', 'f']).map(s => `<span aria-label="${SUBJ[s]}: level ${box(id, s)} of 5">${lv(s)}</span>`).join('')}</div>`;
   el.scrollTop = 0;
 }
-const didYouKnow = id => `<div class="know"><b>Did you know?</b><ul>${FACTS[id].map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>`;
-const oneFact = id => C[id].post !== undefined ? `<div class="know"><p>${esc(whereIs(C[id]))}</p></div>` : `<div class="know"><b>Did you know?</b><p>${esc(FACTS[id][Math.floor(Math.random() * 2)])}</p></div>`;
+// Just after an update a phone can hold the new app.js and the old index.html, which does not load suburb-facts.js.
+const factsOf = id => (C[id].post === undefined ? FACTS : typeof SUBURB_FACTS === 'undefined' ? {} : SUBURB_FACTS)[id] || [];
+const didYouKnow = id => {const a = factsOf(id); return a.length ? `<div class="know"><b>Did you know?</b>${a.length > 1 ? `<ul>${a.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : `<p>${esc(a[0])}</p>`}</div>` : ''};
+const oneFact = id => {const a = factsOf(id), f = a[Math.floor(Math.random() * a.length)]; return `<div class="know">${C[id].post !== undefined ? `<p>${esc(whereIs(C[id]))}</p>` : ''}${f ? `<b>Did you know?</b><p>${esc(f)}</p>` : ''}</div>`};
 const fromCity = c => c.km < 1 ? 'In the city centre' : `${c.km} km ${c.dir} of the city centre`;
 const whereIs = c => `${c.name}${c.post ? ` (${c.post})` : ''} is ${fromCity(c).replace(/^In/, 'in')}${c.near.length ? `, next to ${list(c.near.slice(0, 5).map(n => C[n].name))}` : ''}.`;
 const suburbFacts = c => `<dl class="facts"><div><dt>Postcode</dt><dd>${c.post || 'None'}</dd></div><div><dt>Council</dt><dd>${esc(c.council.join(', '))}</dd></div><div><dt>Where</dt><dd>${fromCity(c)}</dd></div>
@@ -182,7 +184,7 @@ function ask() {
   }
   const big = t => `<p class="big">${esc(t)}</p>`;
   let html;
-  if (q.intro && s === 'p') html = `<div class="ask">${big(c.name)}<p>${esc(fromCity(c))}</p></div><p>${c.post ? `Postcode <b>${c.post}</b>. ` : ''}Council: ${esc(list(c.council))}.</p><p>${c.near.length ? `Next to ${esc(list(c.near.map(n => C[n].name)))}.` : 'It’s an island.'}</p>`;
+  if (q.intro && s === 'p') html = `<div class="ask">${big(c.name)}<p>${esc(fromCity(c))}</p></div><p>${c.post ? `Postcode <b>${c.post}</b>. ` : ''}Council: ${esc(list(c.council))}.</p><p>${c.near.length ? `Next to ${esc(list(c.near.map(n => C[n].name)))}.` : 'It’s an island.'}</p>${didYouKnow(q.id)}`;
   else if (q.intro) html = `<div class="ask wf">${flag(q.id, 104)}<div>${big(c.name)}<p>Capital: <b>${esc(c.cap)}</b></p></div></div><p>${c.near.length ? `Borders ${esc(list(c.near.map(n => C[n].name)))}.` : 'It has no land borders.'} ${esc(c.note)}</p>${didYouKnow(q.id)}`;
   else if (q.ans === 'map') html = s === 'c' || s === 'p' ? `<div class="ask"><p>Tap this ${noun(s)[0]}</p>${big(c.name)}</div>` : s === 'k' ? `<div class="ask"><p>Tap the country with this capital</p>${big(c.cap)}</div>` : `<div class="ask wf"><p>Tap the country with this flag</p>${flag(q.id, 150)}</div>`;
   else if (s === 'c' || s === 'p') html = `<div class="ask"><p class="big">${q.ans === 'type' ? `Name this ${noun(s)[0]}` : `Which ${noun(s)[0]} is this?`}</p></div>`;
