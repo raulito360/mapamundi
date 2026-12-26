@@ -2,16 +2,37 @@
 {
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const C = Object.fromEntries(COUNTRIES.map((c, i) => [c.id, Object.assign(c, {i})])); // countries, and suburbs with ids like "p-subiaco"
-for (const s of SUBURBS) C[s.id] = Object.assign(s, {sub: s.council.join(' and '), note: '', also: [], full: s.name});
+const C = Object.fromEntries(COUNTRIES.map((c, i) => [c.id, Object.assign(c, {i})])); // every place by id
 const REGIONS = [['world', 'The whole world'], ['africa', 'Africa'], ['asia', 'Asia'], ['europe', 'Europe'], ['namerica', 'North & Central America'], ['samerica', 'South America'], ['oceania', 'Oceania']];
 const AREAS = [['perth', 'All of Perth'], ['perth-city', 'City, South Perth & Vic Park'], ['perth-west', 'Western suburbs'], ['perth-stirling', 'Stirling, Bayswater & Bassendean'], ['perth-joondalup', 'Joondalup'], ['perth-wanneroo', 'Wanneroo'], ['perth-swan', 'Swan'], ['perth-hills', 'Kalamunda & Mundaring'], ['perth-canning', 'Belmont, Canning & Gosnells'], ['perth-armadale', 'Armadale & Serpentine'], ['perth-fremantle', 'Fremantle & Melville'], ['perth-cockburn', 'Cockburn'], ['perth-rockingham', 'Rockingham & Kwinana']];
-const RNAME = Object.fromEntries([...REGIONS, ...AREAS]);
-const SUBJ = {c: 'Countries', k: 'Capitals', f: 'Flags', p: 'Perth'}, ANS = {map: 'Tap the map', choice: 'Multiple choice', type: 'Type it'}, FANS = {name: 'Name the flag', choice: 'Pick the flag', map: 'Find on map', type: 'Type it'}, LEN = {10: '10', 20: '20', all: 'All', t60: '60 s'};
+// Kinds of place besides countries. Their ids start with the kind: "p-subiaco", "s-us-texas", "b-palermo". `at` is where the chosen part is kept.
+// Just after an update a phone can hold the new app.js and the old index.html, which does not load the newer files.
+const SETS = {
+  s: {list: typeof STATES === 'undefined' ? [] : STATES, at: 'state', legend: 'Country', find: 'Find a state or province',
+    zones: [['s-us', 'United States'], ['s-ca', 'Canada'], ['s-id', 'Indonesia'], ['s-gb', 'United Kingdom'], ['s-gb-eng', 'England'], ['s-gb-sct', 'Scotland'], ['s-gb-wls', 'Wales'], ['s-gb-nir', 'Northern Ireland']],
+    about: 'The sets are the 50 states of the USA (Washington DC is not a state), Canada’s 10 provinces and 3 territories, and Indonesia’s 38 provinces. The United Kingdom has the 47 ceremonial counties of England (the City of London is counted in Greater London), the 32 council areas of Scotland, 22 in Wales, and the 11 districts of Northern Ireland. Borders are from Natural Earth for the USA and Canada, and from Overture Maps and OpenStreetMap contributors (ODbL) for the rest.'},
+  p: {list: SUBURBS, at: 'area', legend: 'Part of Perth', find: 'Find a suburb', zones: AREAS, all: 1,
+    about: 'The set is the 350 suburbs and localities of the 30 councils in metropolitan Perth. A few places with almost no addresses, such as national parks, are left out. Most of the suburb facts come from Wikipedia. Boundaries are from Geoscape Administrative Boundaries, November 2026 (CC BY 4.0). Water is from Overture Maps and OpenStreetMap contributors (ODbL).'},
+  b: {list: typeof BARRIOS === 'undefined' ? [] : BARRIOS, at: 'barrio', legend: 'Part of Buenos Aires', find: 'Find a neighbourhood', zones: [['b', 'All of Buenos Aires'], ['b-city', 'The city'], ['b-around', 'Around the city']], all: 1,
+    about: 'The set is the 48 neighbourhoods (barrios) of the city of Buenos Aires and the 24 districts (partidos) of Greater Buenos Aires. Boundaries are from Overture Maps and OpenStreetMap contributors (ODbL).'},
+};
+const kind = id => id[1] === '-' ? id[0] : ''; // '' for countries
+for (const c of SETS.s.list) c.sub = c.seat || c.town.join(' and ');
+for (const c of SETS.p.list) {c.sub = c.council.join(' and '); c.also = []}
+for (const c of SETS.b.list) c.sub = c.comuna ? `Comuna ${c.comuna}` : 'Greater Buenos Aires';
+for (const k in SETS) for (const c of SETS[k].list) C[c.id] = Object.assign(c, {note: '', full: c.name});
+const RNAME = Object.fromEntries([...REGIONS, ...Object.values(SETS).flatMap(s => s.zones)]);
+const NOUN = {'s-us': ['state', 'states'], 's-ca': ['province or territory', 'provinces and territories'], 's-id': ['province', 'provinces'], 's-gb': ['place', 'places'], 's-gb-eng': ['county', 'counties'], 's-gb-sct': ['council area', 'council areas'], 's-gb-wls': ['council area', 'council areas'], 's-gb-nir': ['district', 'districts'],
+  b: ['place', 'places'], 'b-city': ['neighbourhood', 'neighbourhoods'], 'b-around': ['district', 'districts']};
+const IS = {'s-us': 'State of the USA', 's-ca': 'Province of Canada', 's-id': 'Province of Indonesia', 's-gb-eng': 'County of England', 's-gb-sct': 'Council area of Scotland', 's-gb-wls': 'Council area of Wales', 's-gb-nir': 'District of Northern Ireland', 'b-city': 'Neighbourhood of the city of Buenos Aires', 'b-around': 'District of Greater Buenos Aires'};
+const STATES_OF = {US: ['s-us', '50 states'], CA: ['s-ca', '13 provinces and territories'], ID: ['s-id', '38 provinces'], GB: ['s-gb', 'counties and areas']};
+const SUBJ = {c: 'Countries', k: 'Capitals', f: 'Flags', s: 'States', p: 'Perth', b: 'Buenos Aires'}, ANS = {map: 'Tap the map', choice: 'Multiple choice', type: 'Type it'}, FANS = {name: 'Name the flag', choice: 'Pick the flag', map: 'Find on map', type: 'Type it'}, LEN = {10: '10', 20: '20', all: 'All', t60: '60 s'};
 const ICON = {
   c: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M2 5l9-3 10 3 9-3v17l-9 3-10-3-9 3z" fill="#1f75c8" stroke="#12262d" stroke-width="1.5"/><path d="M6 8l6-2 5 3-2 5-4 1-1 4-4-6z" fill="#fff"/><path d="M20 9l6-2 1 7-5 3-3-4z" fill="#f58fa8"/></svg>',
   k: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M16 1.5l3.1 6.9 7.4.8-5.500 5 1.500 7.300L16 17.800 9.500 21.500 11 14.200 5.500 9.200l7.400-.8z" fill="#d5202c" stroke="#12262d" stroke-width="1.5" stroke-linejoin="round"/></svg>',
   f: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M7 3q5-2 10 0t10 0v12q-5 2-10 0t-10 0z" fill="#fff" stroke="#12262d" stroke-width="1.5"/><path d="M7 7q5-2 10 0t10 0v4q-5 2-10 0t-10 0z" fill="#d5202c"/><path d="M7 2v21" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"/></svg>',
+  s: '<svg viewBox="0 0 32 24" aria-hidden="true"><g stroke="#12262d" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 4.5L12 3l1 8-10 1.5z" fill="#ffd83d"/><path d="M12 3l9 1.5 8.5-2-1 9L13 11z" fill="#fb86ab"/><path d="M3 12.5L13 11l1.5 9.5-6-1L4 17z" fill="#3fc9b0"/><path d="M13 11l15.500.5-2 6.5-4.5 3.5-7.5-1z" fill="#9ad14b"/></g></svg>',
+  b: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M3 21.5h26" stroke="#1f75c8" stroke-width="2.5" stroke-linecap="round"/><path d="M14 5l2-4 2 4 1.3 14h-6.6z" fill="#fff" stroke="#12262d" stroke-width="1.5" stroke-linejoin="round"/><path d="M11 19h10v2.5H11z" fill="#6cb4ee" stroke="#12262d" stroke-width="1.5" stroke-linejoin="round"/></svg>',
   p: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 19.500h30" stroke="#1f75c8" stroke-width="3" stroke-linecap="round"/><path d="M9.500 5.500c-.6-1.400-2.800-1.300-3 .3-.2 1.300 1.500 1.700 2.200 3 .9 1.800-1.700 3.700-1.500 6.200.2 2.700 2.500 4 6 4h8c4 0 6.300-2.800 7.300-8.500-2.500 1.300-4 1.200-6 .7-4-1-8-.6-10.300 1.800 1.200-2.700-.9-4.700-2.700-7.500z" fill="#12262d" stroke="#fff" stroke-width=".8"/><path d="M6.700 4.500L2.800 6.600l3.900.7z" fill="#d5202c"/></svg>'};
 const TINY = 1200; // km²
 const TWIN = {ID: 'MC', MC: 'ID', RO: 'TD', TD: 'RO'}; // flags of the same design
@@ -20,9 +41,10 @@ const LS = 'mapamundi.progress', LP = 'mapamundi.prefs';
 
 // ---- saved state. cards: "FR_c": [box, due day, last answered (seconds)]
 const blank = () => ({cards: {}, best: {}, day: 0, run: 0, reset: 0});
-let S = blank(), P = {region: 'africa', area: 'perth-city', subj: 'c', ans: 'map', ansF: 'name', wall: true, len: '10', tiny: true, names: true}, R = null, open = null, sync = 'local';
+let S = blank(), P = {region: 'africa', area: 'perth-city', state: 's-us', barrio: 'b-city', subj: 'c', ans: 'map', ansF: 'name', wall: true, len: '10', tiny: true, names: true}, R = null, open = null, sync = 'local';
 const load = (k, into) => {try {const x = JSON.parse(localStorage.getItem(k) || 'null'); if (x && typeof x === 'object') Object.assign(into, x)} catch {}};
 load(LS, S); load(LP, P);
+if (SETS[P.subj] && !SETS[P.subj].list.length) P.subj = 'c';
 const put = (k, v) => {try {localStorage.setItem(k, JSON.stringify(v))} catch {}};
 const today = () => {const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5)};
 const now = () => Math.floor(Date.now() / 1000);
@@ -59,10 +81,11 @@ async function connect() {
 
 // ---- learning
 const key = (id, s) => id + '_' + s, box = (id, s) => S.cards[key(id, s)]?.[0] || 0;
-const zone = () => P.subj === 'p' ? P.area : P.region; // the chosen continent or part of Perth
-const isIn = (id, r) => r === 'world' || r === 'perth' || C[id].region === r;
-const placesOf = r => r.startsWith('perth') ? SUBURBS : COUNTRIES;
-const inRegion = (r = zone()) => placesOf(r).filter(c => isIn(c.id, r) && (P.tiny || c.area >= TINY || c.post !== undefined)).map(c => c.id);
+const zone = () => P[SETS[P.subj]?.at || 'region']; // the chosen continent, country or part of a city
+const kindOf = r => r.startsWith('perth') ? 'p' : r === 'b' ? 'b' : kind(r); // of a zone
+const isIn = (id, r) => kind(id) ? kind(id) === kindOf(r) && (r === 'perth' || r === C[id].region || C[id].region.startsWith(r + '-')) : r === 'world' || C[id].region === r;
+const placesOf = r => SETS[kindOf(r)]?.list || COUNTRIES;
+const inRegion = (r = zone()) => placesOf(r).filter(c => isIn(c.id, r) && (P.tiny || c.area >= TINY || kind(c.id))).map(c => c.id);
 const known = (r, s) => inRegion(r).filter(id => box(id, s) >= 3).length;
 const due = () => inRegion().filter(id => {const c = S.cards[key(id, P.subj)]; return c && c[1] <= today()});
 const fresh = () => inRegion().filter(id => !box(id, P.subj));
@@ -87,29 +110,29 @@ const near = (id, pool) => pool.filter(x => x !== id).sort((a, b) => GeoMap.dist
 function home() {
   R = null; clearInterval(clock); clearTimeout(advance); document.body.dataset.screen = 'home'; delete document.body.dataset.ans;
   $('#tools').hidden = false; $('#names').setAttribute('aria-pressed', P.names); say('');
-  const z = zone(), perth = P.subj === 'p', all = inRegion(), k = known(z, P.subj), d = due().length, f = fresh().length;
+  const z = zone(), own = SETS[P.subj], all = inRegion(), k = known(z, P.subj), d = due().length, f = fresh().length;
   const seg = (name, o) => `<div class="seg">${Object.entries(o).map(([v, t]) => `<button type="button" data-set="${name}" data-v="${v}" aria-pressed="${P[name] === v}">${t}</button>`).join('')}</div>`;
-  const best = S.best[bestKey()], what = {c: ['country', 'countries'], k: ['capital', 'capitals'], f: ['flag', 'flags'], p: ['suburb', 'suburbs']}[P.subj];
+  const best = S.best[bestKey()], what = {c: ['country', 'countries'], k: ['capital', 'capitals'], f: ['flag', 'flags']}[P.subj] || noun(z);
   const top = $('#panel').scrollTop;
   $('#panel').innerHTML = `
-  <div class="modes" role="group" aria-label="What to learn">${Object.entries(SUBJ).map(([v, t]) => `<button type="button" data-set="subj" data-v="${v}" aria-pressed="${P.subj === v}">${ICON[v]}${t}</button>`).join('')}</div>
-  <div><h1>${{c: '', k: 'Capitals of ', f: 'Flags of ', p: ''}[P.subj]}${esc(P.subj === 'c' || perth ? RNAME[z] : RNAME[z].replace(/^The /, 'the '))}</h1><p>${k ? `You know ${k} of ${all.length} ${what[1]}.` : `${count(all.length, ...what)} to learn.`}</p></div>
+  <div class="modes" role="group" aria-label="What to learn">${Object.entries(SUBJ).filter(([v]) => !SETS[v] || SETS[v].list.length).map(([v, t]) => `<button type="button" data-set="subj" data-v="${v}" aria-pressed="${P.subj === v}">${ICON[v]}${t}</button>`).join('')}</div>
+  <div><h1>${{k: 'Capitals of ', f: 'Flags of '}[P.subj] || ''}${esc(P.subj === 'c' || own ? RNAME[z] : RNAME[z].replace(/^The /, 'the '))}</h1><p>${k ? `You know ${k} of ${all.length} ${what[1]}.` : `${count(all.length, ...what)} to learn.`}</p></div>
   <div class="pair"><button type="button" data-do="learn" ${f ? '' : 'disabled'}>${f ? `Learn ${Math.min(5, f)} new` : 'All learned'}<small>${f ? `${f} not seen yet` : 'Nothing new here'}</small></button>
   <button type="button" data-do="review" ${d ? '' : 'disabled'}>Review ${d || ''}<small>${d ? 'due today' : 'Nothing due'}</small></button></div>
-  <fieldset><legend>${perth ? 'Part of Perth' : 'Continent'}</legend><div id="regions">${(perth ? AREAS : REGIONS).map(([r, n]) => {const t = inRegion(r).length, m = known(r, P.subj);
+  <fieldset><legend>${own?.legend || 'Continent'}</legend><div id="regions" class="${own && !own.all ? 'even' : ''}">${(own?.zones || REGIONS).map(([r, n]) => {const t = inRegion(r).length, m = known(r, P.subj);
     return `<button type="button" data-set="region" data-v="${r}" aria-pressed="${z === r}"><span>${esc(n)}<small>${m}/${t}</small></span><span class="bar"><i style="width:${m / t * 100}%"></i></span></button>`}).join('')}</div></fieldset>
   <fieldset><legend>Answer by</legend>${P.subj === 'f' ? seg('ansF', FANS) : seg('ans', ANS)}</fieldset>
   <fieldset><legend>Quiz length</legend>${seg('len', LEN)}
-  ${perth ? '' : `<label class="check"><input type="checkbox" id="tiny" ${P.tiny ? 'checked' : ''}>Include tiny countries (under 1,200 km²)</label>`}</fieldset>
+  ${own ? '' : `<label class="check"><input type="checkbox" id="tiny" ${P.tiny ? 'checked' : ''}>Include tiny countries (under 1,200 km²)</label>`}</fieldset>
   <div><button type="button" class="go" data-do="quiz">Start quiz</button>${best ? `<p style="margin-top:8px">Your best: ${P.len === 't60' ? `${best[0]} in 60 seconds` : `${best[0]}% first try in ${time(best[1])}`}</p>` : ''}</div>
   <details><summary>About and progress</summary>
   <p>✓ marks what you know: you got it right on several days. Correct answers come back after 1, 3, 7, 16 and 35 days, and misses come back the same day. In a quiz, places turn white once you get them right.</p>
-  <p>${perth ? 'The set is the 350 suburbs and localities of the 30 councils in metropolitan Perth. A few places with almost no addresses, such as national parks, are left out. Most of the suburb facts come from Wikipedia. Boundaries are from Geoscape Administrative Boundaries, November 2026 (CC BY 4.0). Water is from Overture Maps and OpenStreetMap contributors (ODbL).'
-    : 'The set is the 193 UN members plus Vatican City, Palestine, Kosovo and Taiwan. Borders are from Natural Earth, capitals, areas, languages and neighbours from the mledoze/countries dataset (ODbL), flags from flag-icons.'}</p>
+  <p>${own?.about
+    || 'The set is the 193 UN members plus Vatican City, Palestine, Kosovo and Taiwan. Borders are from Natural Earth, capitals, areas, languages and neighbours from the mledoze/countries dataset (ODbL), flags from flag-icons.'}</p>
   <p>${sync === 'account' ? 'Progress is saved to your account.' : 'Progress is saved in this browser.'}</p>
   <button type="button" data-do="erase">Erase my progress</button></details>
   <button type="button" id="install" data-do="install" hidden>Install as an app</button>`;
-  $('#search').placeholder = perth ? 'Find a suburb' : 'Find a country'; $('#search').ariaLabel = $('#search').placeholder; offerApp();
+  $('#search').placeholder = own?.find || 'Find a country'; $('#search').ariaLabel = $('#search').placeholder; offerApp();
   $('#panel').scrollTop = top;
   GeoMap.room(innerWidth > 760 ? 64 : 58);
   if (GeoMap.region !== z || !home.shown) {GeoMap.show(z); home.shown = true}
@@ -129,19 +152,23 @@ function wall() {
 }
 function card(id) {
   open = id; const el = $('#card'); el.hidden = !id; GeoMap.side = id && innerWidth > 760 ? 372 : 0; GeoMap.draw(); if (!id) return;
-  const c = C[id], perth = c.post !== undefined, lv = s => `${SUBJ[s]} ${[1, 2, 3, 4, 5].map(n => `<i class="${box(id, s) >= n ? 'f' : ''}"></i>`).join('')}`;
-  el.innerHTML = `<div class="top">${perth ? '' : flag(id, 76)}<div><h2>${esc(c.name)}</h2>${c.full !== c.name ? `<p>${esc(c.full)}</p>` : ''}</div><button type="button" class="x" data-do="close" aria-label="Close">×</button></div>${perth ? suburbFacts(c) : facts(c)}${didYouKnow(id)}
-  <div class="lv">${(perth ? ['p'] : ['c', 'k', 'f']).map(s => `<span aria-label="${SUBJ[s]}: level ${box(id, s)} of 5">${lv(s)}</span>`).join('')}</div>`;
+  const c = C[id], k = kind(id), of = !R && STATES_OF[id], lv = s => `${SUBJ[s]} ${[1, 2, 3, 4, 5].map(n => `<i class="${box(id, s) >= n ? 'f' : ''}"></i>`).join('')}`;
+  el.innerHTML = `<div class="top">${k ? '' : flag(id, 76)}<div><h2>${esc(c.name)}</h2>${IS[c.region] ? `<p>${TERRITORY.test(id) ? 'Territory of Canada' : IS[c.region]}</p>` : c.full !== c.name ? `<p>${esc(c.full)}</p>` : ''}</div><button type="button" class="x" data-do="close" aria-label="Close">×</button></div>${k ? placeFacts(c) : facts(c)}${didYouKnow(id)}${of && SETS.s.list.length ? `<button type="button" data-do="states" data-zone="${of[0]}">Learn its ${of[1]}</button>` : ''}
+  <div class="lv">${(k ? [k] : ['c', 'k', 'f']).map(s => `<span aria-label="${SUBJ[s]}: level ${box(id, s)} of 5">${lv(s)}</span>`).join('')}</div>`;
   el.scrollTop = 0;
 }
-// Just after an update a phone can hold the new app.js and the old index.html, which does not load suburb-facts.js.
-const factsOf = id => (C[id].post === undefined ? FACTS : typeof SUBURB_FACTS === 'undefined' ? {} : SUBURB_FACTS)[id] || [];
+const TERRITORY = /^s-ca-(yukon|nunavut|northwest-territories)$/;
+const factsOf = id => (kind(id) === '' ? FACTS : typeof SUBURB_FACTS === 'undefined' ? {} : SUBURB_FACTS)[id] || [];
 const didYouKnow = id => {const a = factsOf(id); return a.length ? `<div class="know"><b>Did you know?</b>${a.length > 1 ? `<ul>${a.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : `<p>${esc(a[0])}</p>`}</div>` : ''};
-const oneFact = id => {const a = factsOf(id), f = a[Math.floor(Math.random() * a.length)]; return `<div class="know">${C[id].post !== undefined ? `<p>${esc(whereIs(C[id]))}</p>` : ''}${f ? `<b>Did you know?</b><p>${esc(f)}</p>` : ''}</div>`};
+const oneFact = id => {const a = factsOf(id), f = a[Math.floor(Math.random() * a.length)]; return `<div class="know">${kind(id) ? `<p>${esc(whereIs(C[id]))}</p>` : ''}${f ? `<b>Did you know?</b><p>${esc(f)}</p>` : ''}</div>`};
 const fromCity = c => c.km < 1 ? 'In the city centre' : `${c.km} km ${c.dir} of the city centre`;
-const whereIs = c => `${c.name}${c.post ? ` (${c.post})` : ''} is ${fromCity(c).replace(/^In/, 'in')}${c.near.length ? `, next to ${list(c.near.slice(0, 5).map(n => C[n].name))}` : ''}.`;
-const suburbFacts = c => `<dl class="facts"><div><dt>Postcode</dt><dd>${c.post || 'None'}</dd></div><div><dt>Council</dt><dd>${esc(c.council.join(', '))}</dd></div><div><dt>Where</dt><dd>${fromCity(c)}</dd></div>
-  <div><dt>Area</dt><dd>${c.area} km²</dd></div><div><dt>Addresses</dt><dd>${c.homes.toLocaleString('en')}</dd></div><div><dt>Neighbours</dt><dd>${c.near.length ? neighbours(c) : 'It’s an island'}</dd></div></dl>`;
+const mainly = c => c.seat ? `The capital of ${c.name} is ${c.seat}.` : !c.town || c.town.join() === c.name ? '' : `${c.town.length > 1 ? 'The main towns are' : 'The main town is'} ${list(c.town)}.`;
+const borders = c => c.near.length ? `${list(c.near.slice(0, 5).map(n => C[n].name))}` : '';
+const whereIs = c => c.km === undefined ? `${mainly(c)} ${borders(c) ? `${mainly(c) ? 'It' : c.name} borders ${borders(c)}.` : 'It has no land borders with the others.'}`.trim()
+  : `${c.name}${c.post ? ` (${c.post})` : ''} is ${fromCity(c).replace(/^In/, 'in')}${borders(c) ? `, next to ${borders(c)}` : ''}.`;
+const rows = a => `<dl class="facts">${a.filter(x => x[1]).map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl>`;
+const placeFacts = c => rows([['Postcode', c.post === undefined ? '' : c.post || 'None'], ['Council', c.council && esc(c.council.join(', '))], ['Capital', c.seat && esc(c.seat)], [c.town?.length > 1 ? 'Main towns' : 'Main town', c.town && esc(c.town.join(', '))],
+  ['Comuna', c.comuna], ['Local name', c.local && esc(c.local)], ['Where', c.km !== undefined && fromCity(c)], ['Area', `${c.area.toLocaleString('en')} km²`], ['Addresses', c.homes?.toLocaleString('en')], ['Neighbours', c.near.length ? neighbours(c) : kind(c.id) === 's' ? 'No land borders with the others' : 'It’s an island']]);
 const neighbours = c => `<span class="near">${c.near.map(n => `<button type="button" data-goto="${n}">${esc(C[n].name)}</button>`).join('')}</span>`;
 function facts(c) {
   const l = c.lang.length > 4 ? `${c.lang.length} official languages` : c.lang.join(', ');
@@ -172,22 +199,24 @@ function play() {
   clock = setInterval(() => {if (document.hidden || $('#quit').open) return; R.secs++; if (R.limit) {const e = $('#left'); if (e) e.textContent = Math.max(0, R.limit - R.secs); const b = $('.meter i'); if (b) b.style.width = Math.max(0, 1 - R.secs / R.limit) * 100 + '%'; if (R.secs >= R.limit) finish()}}, 1000);
   ask();
 }
-const noun = s => s === 'p' ? ['suburb', 'suburbs'] : ['country', 'countries'];
+const noun = (z = R.region) => NOUN[z] || (kindOf(z) === 'p' ? ['suburb', 'suburbs'] : ['country', 'countries']);
 function ask() {
   const q = cur(), c = C[q.id], s = R.subj; clearTimeout(advance);
   askedAt = performance.now(); R.tries = 0; R.hint = 0; R.state = q.intro ? 'intro' : 'ask'; GeoMap.tags([]); say(''); card(null);
   document.body.dataset.ans = q.intro ? 'choice' : q.ans;
   const pickOne = q.ans === 'choice' || q.ans === 'name', flags = s === 'f' && q.ans === 'choice';
   if (!q.intro && pickOne && !q.opts) {
-    const pool = near(q.id, s === 'p' ? inRegion(R.region) : COUNTRIES.filter(x => (R.region === 'world' || x.region === c.region) && x.id !== TWIN[q.id] && (P.tiny || x.area >= TINY)).map(x => x.id));
+    const pool = near(q.id, SETS[s] ? inRegion(R.region) : COUNTRIES.filter(x => (R.region === 'world' || x.region === c.region) && x.id !== TWIN[q.id] && (P.tiny || x.area >= TINY)).map(x => x.id));
     q.opts = mix([q.id, ...mix(pool.slice(0, 8)).slice(0, 3)]);
   }
   const big = t => `<p class="big">${esc(t)}</p>`;
-  let html;
-  if (q.intro && s === 'p') html = `<div class="ask">${big(c.name)}<p>${esc(fromCity(c))}</p></div><p>${c.post ? `Postcode <b>${c.post}</b>. ` : ''}Council: ${esc(list(c.council))}.</p><p>${c.near.length ? `Next to ${esc(list(c.near.map(n => C[n].name)))}.` : 'It’s an island.'}</p>${didYouKnow(q.id)}`;
+  let html; const beside = (t, none) => `<p>${c.near.length ? `${t} ${esc(list(c.near.map(n => C[n].name)))}.` : none}</p>`;
+  if (q.intro && s === 's') html = `<div class="ask">${big(c.name)}<p>${c.seat ? `Capital: <b>${esc(c.seat)}</b>` : `Main town${c.town.length > 1 ? 's' : ''}: <b>${esc(list(c.town))}</b>`}</p></div>${beside('Borders', 'It has no land borders with the others.')}`;
+  else if (q.intro && s === 'b') html = `<div class="ask">${big(c.name)}<p>${esc(fromCity(c))}</p></div>${c.town && c.town[0] !== c.name ? `<p>Main town: <b>${esc(c.town[0])}</b></p>` : ''}${beside('Next to')}`;
+  else if (q.intro && s === 'p') html = `<div class="ask">${big(c.name)}<p>${esc(fromCity(c))}</p></div><p>${c.post ? `Postcode <b>${c.post}</b>. ` : ''}Council: ${esc(list(c.council))}.</p>${beside('Next to', 'It’s an island.')}${didYouKnow(q.id)}`;
   else if (q.intro) html = `<div class="ask wf">${flag(q.id, 104)}<div>${big(c.name)}<p>Capital: <b>${esc(c.cap)}</b></p></div></div><p>${c.near.length ? `Borders ${esc(list(c.near.map(n => C[n].name)))}.` : 'It has no land borders.'} ${esc(c.note)}</p>${didYouKnow(q.id)}`;
-  else if (q.ans === 'map') html = s === 'c' || s === 'p' ? `<div class="ask"><p>Tap this ${noun(s)[0]}</p>${big(c.name)}</div>` : s === 'k' ? `<div class="ask"><p>Tap the country with this capital</p>${big(c.cap)}</div>` : `<div class="ask wf"><p>Tap the country with this flag</p>${flag(q.id, 150)}</div>`;
-  else if (s === 'c' || s === 'p') html = `<div class="ask"><p class="big">${q.ans === 'type' ? `Name this ${noun(s)[0]}` : `Which ${noun(s)[0]} is this?`}</p></div>`;
+  else if (q.ans === 'map') html = s === 'c' || SETS[s] ? `<div class="ask"><p>Tap this ${noun()[0]}</p>${big(c.name)}</div>` : s === 'k' ? `<div class="ask"><p>Tap the country with this capital</p>${big(c.cap)}</div>` : `<div class="ask wf"><p>Tap the country with this flag</p>${flag(q.id, 150)}</div>`;
+  else if (s === 'c' || SETS[s]) html = `<div class="ask"><p class="big">${q.ans === 'type' ? `Name this ${noun()[0]}` : `Which ${noun()[0]} is this?`}</p></div>`;
   else if (s === 'k') html = `<div class="ask"><p>What is the capital of</p>${big(c.name)}</div>`;
   else html = q.ans !== 'choice' ? `<div class="ask wf"><p>Which country has this flag?</p>${flag(q.id, 150)}</div>` : `<div class="ask"><p>Which is the flag of</p>${big(c.name)}</div>`;
   if (!q.intro && pickOne) html += `<div class="opts ${flags ? 'flags' : ''}">${q.opts.map((id, i) => `<button type="button" data-opt="${id}" ${flags ? `aria-label="Flag ${i + 1}"` : ''}>${flags ? flag(id, 96) : esc(s === 'k' ? C[id].cap : C[id].name)}</button>`).join('')}</div>`;
@@ -257,7 +286,7 @@ GeoMap.onTap = (h, p) => {
 GeoMap.want = () => R && !R.over && R.state === 'ask' ? cur().id : null;
 GeoMap.onCrowd = () => say('Zoomed in. Tap again.', 1800);
 GeoMap.canHover = () => !R || R.over || (R.state === 'ask' && cur().ans === 'map');
-GeoMap.ringed = (id, r = R ? R.region : zone()) => isIn(id, r) && (P.tiny || !(C[id].area < TINY) || C[id].post !== undefined);
+GeoMap.ringed = (id, r = R ? R.region : zone()) => isIn(id, r) && (P.tiny || !(C[id].area < TINY) || !!kind(id));
 GeoMap.style = id => {
   const c = C[id], full = 'p' + c.color, on = isIn(id, R ? R.region : zone());
   if (!R) return on ? {fill: full, strong: open === id, label: P.names ? c.name : '', mark: box(id, P.subj) >= 3 ? '✓ ' : ''} : {fill: 'terr', strong: open === id};
@@ -266,7 +295,7 @@ GeoMap.style = id => {
   const lit = q && (done || q.intro || q.ans === 'choice' || (q.ans === 'type' && R.subj !== 'f')); // the map is pointing at one place
   if (mine && lit) return {fill: done && R.hit ? 'good' : 'target', strong: true};
   const fill = f === 'ok' ? 'land' : f === 'bad' ? 'hatch' : lit && !done ? 't' + c.color : full; // right first time: white, missed: striped
-  return {fill, strong: open === id, label: f && f !== 'mid' && !mine && (R.over || q.ans === 'map' || !'cp'.includes(R.subj)) ? c.name : ''};
+  return {fill, strong: open === id, label: f && f !== 'mid' && !mine && (R.over || q.ans === 'map' || 'kf'.includes(R.subj)) ? c.name : ''};
 };
 
 // typed answers
@@ -277,7 +306,7 @@ function judge(text, id, cap) { // 'yes', 'close' for a small misspelling, or 'n
   const t = norm(text), d = x => Math.min(...forms(x, cap).map(f => lev(t, f))), m = d(id);
   if (!t) return 'no'; if (!m) return 'yes';
   if (m > (t.length >= 9 ? 2 : t.length >= 5 ? 1 : 0)) return 'no';
-  return (C[id].post !== undefined ? SUBURBS : COUNTRIES).some(c => c.id !== id && d(c.id) <= m) ? 'no' : 'close';
+  return (SETS[kind(id)]?.list || COUNTRIES).some(c => c.id !== id && c.id.slice(0, 4) === (kind(id) === 's' ? id : c.id).slice(0, 4) && d(c.id) <= m) ? 'no' : 'close';
 }
 
 function finish() {
@@ -289,15 +318,15 @@ function finish() {
   if (R.best && full && !R.saved) {
     const b = R.limit ? [R.right, 60] : [pct, R.secs], old = S.best[R.best]; if (b[0] && (!old || better(b, old))) {S.best[R.best] = b; if (old) rec = ' A new best.'} R.saved = 1; save();
   }
-  const m = R.miss, head = R.kind === 'learn' ? `${count(R.ids.length, ...noun(R.subj))} learned` : R.limit ? 'Right in 60 seconds' : 'Right first try';
-  $('#panel').innerHTML = `<div>${R.kind === 'learn' ? `<h1>${v.length === R.ids.length ? head : 'Lesson ended early'}</h1><p style="margin-top:8px">${v.length === R.ids.length ? 'They come back for review tomorrow, then at longer gaps.' : `${R.subj === 'p' ? 'Suburbs' : 'Countries'} you finished are saved.`}</p>` : `<p class="big score">${R.limit ? R.right : `${ok}/${v.length}`}</p><h2>${head}</h2><p>${R.limit ? '' : `${pct}% in ${time(R.secs)}.`}${rec}</p>`}</div>
-  <div class="row">${m.length ? `<button type="button" class="go" data-do="missed">Practise the ${m.length === 1 ? 'one' : m.length} you missed</button>` : ''}${R.kind === 'learn' ? (fresh().length ? `<button type="button" class="${m.length ? '' : 'go'}" data-do="learn">Learn ${Math.min(5, fresh().length)} more</button>` : '') : R.kind === 'quiz' && R.best ? `<button type="button" class="${m.length ? '' : 'go'}" data-do="quiz">Play again</button>` : ''}<button type="button" data-do="home">Back to ${esc(RNAME[zone()].replace(/^(The|All) /, x => x.toLowerCase()))}</button></div>
-  ${m.length ? `<div><h2>Missed</h2><ul class="missed">${m.map(id => `<li><button type="button" data-goto="${id}">${R.subj === 'p' ? '' : flag(id, 48)}<span>${esc(C[id].name)}<small>${esc(C[id].cap || C[id].sub)}</small></span></button></li>`).join('')}</ul></div>` : ''}`;
+  const m = R.miss, head = R.kind === 'learn' ? `${count(R.ids.length, ...noun())} learned` : R.limit ? 'Right in 60 seconds' : 'Right first try';
+  $('#panel').innerHTML = `<div>${R.kind === 'learn' ? `<h1>${v.length === R.ids.length ? head : 'Lesson ended early'}</h1><p style="margin-top:8px">${v.length === R.ids.length ? 'They come back for review tomorrow, then at longer gaps.' : `The ${noun()[1]} you finished are saved.`}</p>` : `<p class="big score">${R.limit ? R.right : `${ok}/${v.length}`}</p><h2>${head}</h2><p>${R.limit ? '' : `${pct}% in ${time(R.secs)}.`}${rec}</p>`}</div>
+  <div class="row">${m.length ? `<button type="button" class="go" data-do="missed">Practise the ${m.length === 1 ? 'one' : m.length} you missed</button>` : ''}${R.kind === 'learn' ? (fresh().length ? `<button type="button" class="${m.length ? '' : 'go'}" data-do="learn">Learn ${Math.min(5, fresh().length)} more</button>` : '') : R.kind === 'quiz' && R.best ? `<button type="button" class="${m.length ? '' : 'go'}" data-do="quiz">Play again</button>` : ''}<button type="button" data-do="home">Back to ${esc(RNAME[zone()].replace(/^(The|All) /, x => x.toLowerCase()).replace(/^United/, 'the United'))}</button></div>
+  ${m.length ? `<div><h2>Missed</h2><ul class="missed">${m.map(id => `<li><button type="button" data-goto="${id}">${SETS[R.subj] ? '' : flag(id, 48)}<span>${esc(C[id].name)}<small>${esc(C[id].cap || C[id].sub)}</small></span></button></li>`).join('')}</ul></div>` : ''}`;
   $('#panel').scrollTop = 0; $('#panel').focus({preventScroll: true}); GeoMap.fit(600);
 }
 
 // ---- controls
-const pickNew = () => { // the largest unseen country, or the suburb with the most addresses, and its nearest unseen neighbours
+const pickNew = () => { // the largest unseen place, or the suburb with the most addresses, and its nearest unseen neighbours
   const f = fresh(), by = id => C[id].homes ?? C[id].area; if (!f.length) return []; const lead = f.reduce((a, b) => by(b) > by(a) ? b : a), n = near(lead, f);
   return [lead, ...n.filter(x => C[lead].near.includes(x)), ...n.filter(x => !C[lead].near.includes(x))].slice(0, 5);
 };
@@ -309,6 +338,7 @@ const DO = {
   quit: () => {if (!R.asked) return home(); clearTimeout(advance); $('#quit h2').textContent = `End this ${R.kind === 'learn' ? 'lesson' : R.kind}?`; $('#quit p').textContent = `You’ve answered ${R.asked} so far. ${R.kind === 'learn' ? 'What you’ve finished is saved.' : 'Those answers are saved.'}`; $('#quit').returnValue = ''; $('#quit').showModal()},
   stay: () => $('#quit').close(), end: () => $('#quit').close('end'),
   install: async () => {if (offer) {offer.prompt(); offer = null; offerApp()} else {const d = await desktop; try {await (d.install.open && await d.install.state() === 'installed' ? d.install.open() : d.install.request())} catch {} offerApp()}},
+  states: b => {P.subj = 's'; P.state = b.dataset.zone; put(LP, P); shut(); home(); $('#panel').scrollTop = 0},
   hint: () => {if (R.state !== 'ask' || early()) return; R.hint = 1; R.moved = 1; GeoMap.focus(cur().id, 5); hintOff(); fb('It’s somewhere in this view.')},
   erase: b => {if (b.dataset.sure) {S = {...blank(), reset: now()}; save(); streak(); home()} else {b.dataset.sure = 1; b.textContent = 'Tap again to erase everything'}},
 };
@@ -316,7 +346,7 @@ const hintOff = () => {const b = $('[data-do=hint]'); if (b) b.disabled = true};
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.do) DO[d.do](b);
-  else if (d.set) {const place = d.set === 'region', key = place && P.subj === 'p' ? 'area' : d.set, same = place && P[key] === d.v; P[key] = d.v; put(LP, P); if (place || d.set === 'subj') open = null; home(); if (same) GeoMap.fit(500); document.querySelector(`[data-set="${d.set}"][data-v="${d.v}"]`)?.focus({preventScroll: true})}
+  else if (d.set) {const place = d.set === 'region', key = place && SETS[P.subj]?.at || d.set, same = place && P[key] === d.v; P[key] = d.v; put(LP, P); if (place || d.set === 'subj') open = null; home(); if (same) GeoMap.fit(500); document.querySelector(`[data-set="${d.set}"][data-v="${d.v}"]`)?.focus({preventScroll: true})}
   else if (d.goto) show(d.goto);
   else if (d.opt && R?.state === 'ask') {
     const ok = d.opt === cur().id; if (!ok) R.tries++; marks(d.opt);
@@ -342,13 +372,13 @@ $('#names').onclick = () => {P.names = !P.names; put(LP, P); $('#names').setAttr
 $('#view').onclick = () => {P.wall = !P.wall; put(LP, P); card(null); wall()};
 let zoomed = false; // the map moved to show a place, so closing its card goes back to the whole map
 function show(id) { // open a place, switching to its region if it isn't on this map
-  if (!R && !isIn(id, zone())) {P[P.subj === 'p' ? 'area' : 'region'] = C[id].region || 'perth'; put(LP, P); home()}
+  if (!R && !isIn(id, zone())) {P[SETS[kind(id)]?.at || 'region'] = C[id].region || 'perth'; put(LP, P); home()}
   GeoMap.tags(R ? [{id, text: C[id].name}] : []); card(id); GeoMap.focus(id, 5); zoomed = true;
   if (!$('#wall').hidden) $('#w' + id)?.scrollIntoView({block: 'nearest'});
 }
 function shut() {card(null); if (zoomed) GeoMap.fit(500); zoomed = false}
 const hits = () => {const t = norm($('#search').value), raw = $('#search').value.trim(), r = t || raw ? placesOf(zone()).filter(c => c.post !== undefined && /^\d/.test(raw) ? c.post?.startsWith(raw) : t && (forms(c.id).some(f => f.startsWith(t) || f.includes(' ' + t)) || (c.cap && norm(c.cap).startsWith(t)))).sort((a, b) => norm(b.name).startsWith(t) - norm(a.name).startsWith(t)).slice(0, 5) : [];
-  $('#hits').hidden = !raw; $('#hits').innerHTML = r.map(c => `<li><button type="button" data-hit="${c.id}">${c.post === undefined ? flag(c.id, 32) : ''}${esc(c.name)}</button></li>`).join('') || '<li style="padding:10px 14px">No match</li>'; return r};
+  $('#hits').hidden = !raw; $('#hits').innerHTML = r.map(c => `<li><button type="button" data-hit="${c.id}">${kind(c.id) ? '' : flag(c.id, 32)}${esc(c.name)}</button></li>`).join('') || '<li style="padding:10px 14px">No match</li>'; return r};
 $('#search').addEventListener('input', hits);
 const took = id => {$('#search').value = ''; $('#hits').hidden = true; $('#search').blur(); show(id)};
 $('#search').addEventListener('keydown', e => {if (e.key === 'Enter') {const r = hits(); if (r[0]) took(r[0].id)} else if (e.key === 'Escape') {$('#search').value = ''; hits()}});

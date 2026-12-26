@@ -1,4 +1,4 @@
-// The map: projects each region, draws it on a canvas, and works out which country or suburb was tapped.
+// The map: projects each region, draws it on a canvas, and works out which place was tapped.
 const GeoMap = (() => {
   const VIEWS = { // centre of the projection, and points that must fit in view
     africa: {c: [18, 2], fit: [[-26, 15], [-18, 28], [52, 12], [58, -20], [10, 38], [20, -36]]},
@@ -12,18 +12,30 @@ const GeoMap = (() => {
   const HOME = {KI: [173, 1.4]}; // where to put the marker when the largest island is not where people live
   const cv = document.getElementById('map'), ctx = cv.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
-  const isPerth = region => region.startsWith('perth');
-  // Geometry of the world or of Perth, worked out when first needed
+  // The other maps: Perth, Buenos Aires, and one for each country with states
+  const mercator = (lon, lat) => d3.geoMercator().rotate([-lon, 0]).center([0, lat]).scale(50000), equal = (lon, lat, scale) => d3.geoAzimuthalEqualArea().rotate([-lon, -lat]).scale(scale).clipAngle(110);
+  const MAPS = { // `flat`: places too small to hit are zoomed into, instead of getting a marker. `around`: neighbouring countries to draw
+    perth: {data: () => PERTH, p: () => mercator(115.95, -32), flat: true, around: []},
+    b: {data: () => BAIRES, p: () => mercator(-58.45, -34.6), flat: true, around: ['UY'], loose: 'b-san-fernando'}, // mostly river islands, so the map need not start wide enough for all of it,
+    's-us': {data: () => STATE_MAPS['s-us'], p: () => equal(-97, 39, 1500), own: 'US', insets: {'s-us-alaska': {c: [-153, 63.5], s: .36, box: [-575, 190, -262, 385]}, 's-us-hawaii': {c: [-157.3, 20.6], s: .75, box: [-250, 280, -132, 385]}}},
+    's-ca': {data: () => STATE_MAPS['s-ca'], p: () => equal(-94, 61, 1500), own: 'CA'},
+    's-id': {data: () => STATE_MAPS['s-id'], p: () => equal(118, -2.5, 2500), own: 'ID'},
+    's-gb': {data: () => STATE_MAPS['s-gb'], p: () => equal(-3.5, 55.5, 6000), own: 'GB', flat: true},
+  };
+  const mapOf = x => x.startsWith('perth') || x.startsWith('p-') ? 'perth' : x === 'b' || x.startsWith('b-') ? 'b' : x.startsWith('s-') ? x.slice(0, 4) : 'world'; // of a region or a place
+  // Geometry of a map, worked out when first needed
   const sets = {};
-  function shapesOf(perth) {
-    const key = perth ? 'perth' : 'world'; if (sets[key]) return sets[key];
-    const T = perth ? PERTH : WORLD, all = {};
-    for (const f of topojson.feature(T, perth ? T.objects.places : T.objects.countries).features) {
+  function shapesOf(key) {
+    if (sets[key]) return sets[key];
+    const M = MAPS[key], T = M ? M.data() : WORLD, all = {};
+    for (const f of topojson.feature(T, M ? T.objects.places : T.objects.countries).features) {
       const polys = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).map(c => ({type: 'Polygon', coordinates: c}));
       const main = polys.reduce((a, b) => d3.geoArea(b) > d3.geoArea(a) ? b : a);
       all[f.id] = {id: f.id, geo: f, polys, main, at: HOME[f.id] || d3.geoCentroid(main)};
     }
-    return sets[key] = {all, lands: topojson.feature(T, T.objects.other).features, water: perth && topojson.feature(T, T.objects.water)};
+    const lands = topojson.feature(T, T.objects.other).features;
+    if (M?.own || M?.around.length) lands.unshift(...COUNTRIES.filter(c => M.own ? c.id !== M.own : M.around.includes(c.id)).map(c => ({...shapesOf('world').all[c.id].geo, properties: {name: c.name}, wide: 1})), ...(M.own ? shapesOf('world').lands.map(f => ({...f, wide: 1})) : []));
+    return sets[key] = {all, lands, water: T.objects.water && topojson.feature(T, T.objects.water)};
   }
   const cache = {};
   let S, view = {k: 1, x: 0, y: 0}, home = view, W = 0, H = 0, dpr = 1, col = {}, tags = [], fly = 0, queued = 0, hover = null, cross = false;
@@ -48,19 +60,20 @@ const GeoMap = (() => {
   }
   function project(region) {
     if (cache[region]) return cache[region];
-    const perth = isPerth(region), v = VIEWS[region], {all, lands, water} = shapesOf(perth);
-    const p = perth ? d3.geoMercator().rotate([-115.95, 0]).center([0, -32]).scale(50000) : region === 'world' ? d3.geoNaturalEarth1().rotate([-11, 0]).scale(400) : d3.geoAzimuthalEqualArea().rotate([-v.c[0], -v.c[1]]).scale(1000).clipAngle(110);
-    p.translate([0, 0]).precision(perth ? 0 : .3);
-    const gp = d3.geoPath(p), P = g => {const q = new Path2D(); d3.geoPath(p, q)(g); return q};
+    const key = mapOf(region), M = MAPS[key], v = VIEWS[region], {all, lands, water} = shapesOf(key), flat = !!M?.flat;
+    const main = M ? M.p() : region === 'world' ? d3.geoNaturalEarth1().rotate([-11, 0]).scale(400) : equal(...v.c, 1000), insets = Object.entries(M?.insets || {});
+    main.translate([0, 0]).precision(flat ? 0 : .3);
+    const apart = Object.fromEntries(insets.map(([id, {c, s, box: [x0, y0, x1, y1]}]) => [id, equal(...c, main.scale() * s).translate([(x0 + x1) / 2, (y0 + y1) / 2]).precision(.3)]));
+    const P = (g, p = main) => {const q = new Path2D(); d3.geoPath(p, q)(g); return q}, terr = f => {const gp = d3.geoPath(main); return {name: f.properties.name, wide: f.wide, path: P(f), box: gp.bounds(f)}};
     const items = Object.values(all).map(s => {
-      const c = p(s.at), box = gp.bounds(s.geo), mb = gp.bounds(s.main), sp = !HOME[s.id] && isFinite(mb[0][0]) && spot(s.main.coordinates.map(r => r.map(q => p(q))), mb);
-      return {id: s.id, path: P(s.geo), box, c: sp ? sp.c : c, lw: sp ? sp.lw : 0, lh: sp ? sp.lh : 0, mid: HOME[s.id] ? c : [(mb[0][0] + mb[1][0]) / 2, (mb[0][1] + mb[1][1]) / 2], w: mb[1][0] - mb[0][0], h: mb[1][1] - mb[0][1],
+      const p = apart[s.id] || main, gp = d3.geoPath(p), c = p(s.at), box = gp.bounds(s.geo), mb = gp.bounds(s.main), sp = !HOME[s.id] && isFinite(mb[0][0]) && spot(s.main.coordinates.map(r => r.map(q => p(q))), mb);
+      return {id: s.id, path: P(s.geo, p), box, c: sp ? sp.c : c, lw: sp ? sp.lw : 0, lh: sp ? sp.lh : 0, mid: HOME[s.id] ? c : [(mb[0][0] + mb[1][0]) / 2, (mb[0][1] + mb[1][1]) / 2], w: mb[1][0] - mb[0][0], h: mb[1][1] - mb[0][1],
         parts: s.polys.map(g => gp.bounds(g)).filter(b => isFinite(b[0][0]))};
     }).filter(i => isFinite(i.box[0][0]));
-    const pts = perth ? items.filter(i => api.ringed(i.id, region)).flatMap(i => i.box) : v.fit.map(q => p(q));
+    const boxes = insets.map(([, i]) => i.box), pts = M ? [...items.filter(i => i.id !== M.loose && api.ringed(i.id, region)).flatMap(i => i.box), ...boxes.flatMap(b => [b.slice(0, 2), b.slice(2)])] : v.fit.map(q => main(q));
     const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
-    return cache[region] = {region, items, by: Object.fromEntries(items.map(i => [i.id, i])), terr: lands.map(f => ({name: f.properties.name, path: P(f), box: gp.bounds(f)})).filter(t => isFinite(t.box[0][0])),
-      grat: perth ? null : P(d3.geoGraticule().step([15, 15])()), water: water && P(water), perth, frame: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]};
+    return cache[region] = {region, items, by: Object.fromEntries(items.map(i => [i.id, i])), terr: lands.map(terr).filter(t => isFinite(t.box[0][0])),
+      grat: M ? null : P(d3.geoGraticule().step([15, 15])()), water: water && P(water), flat, boxes, seam: main.scale() / 6371 * 12, frame: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]};
   }
   const fitBox = ([a, b, c, d], pad) => {const k = Math.min((W - 2 * pad) / (c - a), (H - top - 2 * pad) / (d - b)); return {k, x: W / 2 - k * (a + c) / 2, y: (H + top) / 2 - k * (b + d) / 2}};
   const css = n => {const e = document.createElement('i'); e.style.color = `var(--${n})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c};
@@ -73,7 +86,7 @@ const GeoMap = (() => {
     hatch = h; draw();
   }
   const draw = () => {if (!queued) queued = requestAnimationFrame(paint)};
-  const small = i => Math.max(i.w, i.h) * view.k < (S.perth ? 5 : 14); // too small to see or hit: gets a marker
+  const small = i => Math.max(i.w, i.h) * view.k < (S.flat ? 5 : 14); // too small to see or hit: gets a marker
   const ring = () => S.region === 'world' ? Math.min(9, 5 + 2 * Math.log2(Math.max(1, view.k / home.k))) : 9;
 
   let halo = '', placed = [], top = 0; // top: height of the search bar over the map
@@ -101,7 +114,12 @@ const GeoMap = (() => {
     const seen = b => b[1][0] * k + x > -20 && b[0][0] * k + x < W + 20 && b[1][1] * k + y > -20 && b[0][1] * k + y < H + 20;
     ctx.strokeStyle = col.coast; ctx.lineWidth = 1 / k;
     ctx.fillStyle = col.terr;
-    for (const t of S.terr) if (seen(t.box)) {ctx.fill(t.path); ctx.stroke(t.path)}
+    const far = S.terr.filter(t => t.wide && seen(t.box)); // neighbouring countries come from a coarser map: one mass, a little fatter, so no gap shows along the border
+    ctx.lineWidth = S.seam + 2 / k; for (const t of far) ctx.stroke(t.path);
+    ctx.strokeStyle = col.terr; ctx.lineWidth = S.seam; for (const t of far) {ctx.fill(t.path); ctx.stroke(t.path)}
+    ctx.strokeStyle = col.coast; ctx.lineWidth = 1 / k;
+    for (const t of S.terr) if (!t.wide && seen(t.box)) {ctx.fill(t.path); ctx.stroke(t.path)}
+    for (const [a, b, c, d] of S.boxes) {ctx.fillStyle = col.sea; ctx.fillRect(a, b, c - a, d - b); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 / k; ctx.strokeRect(a, b, c - a, d - b); ctx.strokeStyle = col.coast; ctx.lineWidth = 1 / k}
     const pat = ctx.createPattern(hatch, 'repeat'); pat.setTransform(new DOMMatrix().scale(1 / k));
     const paintOf = s => s.fill === 'hatch' ? pat : col[s.fill] || s.fill;
     const vis = S.items.filter(i => seen(i.box)), st = new Map(vis.map(i => [i, api.style(i.id)]));
@@ -115,7 +133,7 @@ const GeoMap = (() => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const i of vis) {
       const s = st.get(i), px = i.c[0] * k + x, py = i.c[1] * k + y;
-      if (small(i) && (s.strong || (!S.perth && api.ringed(i.id)))) {
+      if (small(i) && (s.strong || (!S.flat && api.ringed(i.id)))) {
         ctx.beginPath(); ctx.arc(px, py, s.strong ? ring() + 4 : ring(), 0, 7);
         ctx.fillStyle = s.fill === 'hatch' ? col.bad : col[s.fill]; ctx.fill();
         ctx.strokeStyle = '#fff'; ctx.lineWidth = s.strong ? 7 : 4; ctx.stroke();
@@ -172,11 +190,11 @@ const GeoMap = (() => {
     const size = b => Math.max(b[1][0] - b[0][0], b[1][1] - b[0][1]) * k;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const over = S.items.find(i => inside(i) && ctx.isPointInPath(i.path, mx, my));
-    if (S.perth && over) {const s = Math.min(over.w, over.h) * k; if (s < (touch ? 22 : 9) && !deep) return {crowd: Math.max(2, Math.min(8, 48 / s))}}
-    if (over && (over.id === want || S.perth)) return {id: over.id};
+    if (S.flat && over) {const s = Math.min(over.w, over.h) * k; if (s < (touch ? 22 : 9) && !deep) return {crowd: Math.max(2, Math.min(8, 48 / s))}}
+    if (over && (over.id === want || S.flat)) return {id: over.id};
     const away = i => Math.hypot(i.c[0] * k + x - px, i.c[1] * k + y - py), mine = over && !small(over) ? away(over) : 1e9; // the nearer centre wins
     const reach = over && !small(over) ? (touch ? (want ? 20 : 14) : want ? 12 : 9) : touch ? 24 : 14;
-    const near = S.items.filter(i => !S.perth && small(i) && api.ringed(i.id)).map(i => ({i, d: away(i)})).filter(m => m.d < reach && (m.d < mine || m.i.id === want)).sort((a, b) => a.d - b.d);
+    const near = S.items.filter(i => !S.flat && small(i) && api.ringed(i.id)).map(i => ({i, d: away(i)})).filter(m => m.d < reach && (m.d < mine || m.i.id === want)).sort((a, b) => a.d - b.d);
     const tight = i => Math.max(i.w, i.h) * k < 34, w = want && S.by[want]; // `w`: small, but perhaps big enough to have no marker
     const beside = touch && !deep && w && tight(w) && w.parts.some(b => gap(b) < 8);
     if (near.length) {
@@ -188,9 +206,9 @@ const GeoMap = (() => {
     if (over && beside) return {crowd: 2.4};
     if (over && touch && !deep && tight(over) && S.items.some(i => i !== over && tight(i) && api.ringed(i.id) && i.parts.some(b => gap(b) < 3))) return {crowd: 2.4};
     if (over) return {id: over.id};
-    const terr = S.terr.find(t => inside(t) && ctx.isPointInPath(t.path, mx, my));
+    const terr = !S.boxes.some(([a, b, c, d]) => mx > a && mx < c && my > b && my < d) && S.terr.find(t => inside(t) && ctx.isPointInPath(t.path, mx, my));
     let best = null, bd = touch ? 16 : 9;
-    if (!S.perth) for (const i of S.items) for (const b of i.parts) {if (size(b) > 40) continue; const d = gap(b); if (d < bd) {bd = d; best = i}}
+    if (!S.flat) for (const i of S.items) for (const b of i.parts) {if (size(b) > 40) continue; const d = gap(b); if (d < bd) {bd = d; best = i}}
     return terr ? {name: terr.name} : best ? {id: best.id} : null;
   }
   function tap(px, py, touch) {
@@ -259,6 +277,6 @@ const GeoMap = (() => {
     tags: t => {tags = t; draw()},
     screen: id => {const i = S.by[id]; return i && [i.c[0] * view.k + view.x, i.c[1] * view.k + view.y]},
     visible: id => {const p = api.screen(id); return p && p[0] > 10 && p[0] < W - 10 && p[1] > 10 && p[1] < H - 10},
-    dist: (a, b) => {const {all} = shapesOf(a.startsWith('p-')); return d3.geoDistance(all[a].at, all[b].at)}, pick, wide: () => view.k < home.k * 2,
+    dist: (a, b) => {const {all} = shapesOf(mapOf(a)); return d3.geoDistance(all[a].at, all[b].at)}, pick, wide: () => view.k < home.k * 2,
   });
 })();
