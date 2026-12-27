@@ -16,7 +16,8 @@ STATES = {'WA': ('a-wa', 'Western Australia', 'Perth'), 'NSW': ('a-nsw', 'New So
 TOWNS = {
     'WA': 'Perth, Mandurah, Bunbury, Geraldton, Albany, Kalgoorlie-Boulder, Busselton, Karratha, Port Hedland, Broome, Esperance, Margaret River, Collie, Northam, Kununurra, Newman, Carnarvon, Manjimup, Pinjarra, Narrogin, Katanning, Derby, '
           'Denmark, Tom Price, Exmouth, York, Merredin, Bridgetown, Jurien Bay, Halls Creek, Moora, Paraburdoo, Wagin, Mount Barker, Kalbarri, Augusta, Fitzroy Crossing, Onslow, Wyndham, Meekatharra, Mount Magnet, Leonora, Laverton, '
-          'Norseman, Southern Cross, Coolgardie, Denham, Coral Bay, Lancelin, Hyden, Ravensthorpe, Marble Bar, Eucla',
+          'Norseman, Southern Cross, Coolgardie, Denham, Coral Bay, Lancelin, Hyden, Ravensthorpe, Marble Bar, Eucla, Dunsborough, Dongara, Harvey, Donnybrook, Waroona, '
+          'Dampier, Wickham, Roebourne, Kambalda, Toodyay, Beverley, Kojonup, Northampton, Pemberton, Walpole, Lake Grace, Bremer Bay, Hopetoun, Cervantes, Cue',
     'NSW': 'Sydney, Newcastle, Central Coast, Wollongong, Maitland, Tweed Heads, Albury, Coffs Harbour, Wagga Wagga, Port Macquarie, Orange, Dubbo, Queanbeyan, Bathurst, Tamworth, Nowra, Katoomba, Lismore, Bowral, Goulburn, Cessnock, Armidale, Griffith, '
            'Forster, Ballina, Taree, Broken Hill, Grafton, Kempsey, Batemans Bay, Mudgee, Byron Bay, Lithgow, Singleton, Muswellbrook, Parkes, Forbes, Inverell, Gunnedah, Cowra, Young, Leeton, Moree, Deniliquin, Cooma, Narrabri, Cobar, Bega, Eden, '
            'Tumut, Glen Innes, Tenterfield, Bourke, Walgett, Lightning Ridge, Hay, Jindabyne, West Wyalong',
@@ -31,10 +32,11 @@ TOWNS = {
     'TAS': 'Hobart, Launceston, Devonport, Burnie, Ulverstone, New Norfolk, Wynyard, George Town, Smithton, Deloraine, Huonville, Scottsdale, Queenstown, St Helens, Campbell Town, Bicheno, Swansea, Oatlands, Strahan, Stanley, Port Arthur, Currie, Whitemark',
     'NT': 'Darwin, Alice Springs, Katherine, Nhulunbuy, Tennant Creek, Wurrumiyanga, Galiwinku, Maningrida, Wadeye, Ngukurr, Yulara, Borroloola, Jabiru, Alyangula, Yuendumu, Hermannsburg, Mataranka, Elliott, Timber Creek',
 }
-IN = {'Central Coast': 'Gosford', 'Gold Coast': 'Surfers Paradise', 'Sunshine Coast': 'Maroochydore', 'Kalgoorlie-Boulder': 'Kalgoorlie', 'Canberra': 'City', 'Hervey Bay': 'Pialba'}  # the suburb where the dot goes
+IN = {'Central Coast': 'Gosford', 'Gold Coast': 'Surfers Paradise', 'Sunshine Coast': 'Maroochydore', 'Kalgoorlie-Boulder': 'Kalgoorlie', 'Canberra': 'City', 'Hervey Bay': 'Pialba', 'Kambalda': 'Kambalda West'}  # the suburb where the dot goes
 SHORT = {'WA': 'WA', 'SA': 'SA', 'VIC': 'Vic', 'QLD': 'Qld', 'NSW': 'NSW', 'TAS': 'Tas', 'NT': 'NT'}
+PARTS = {'Kambalda': ['Kambalda West', 'Kambalda East (L)']}  # counted separately in the Census
 COUNCIL = {'Mandurah', 'Ipswich'}  # part of Perth and Brisbane in the Census town boundaries, so counted by council area
-ALSO = {'Kalgoorlie-Boulder': ['Kalgoorlie', 'Kal'], 'Central Coast': ['Gosford'], 'Tweed Heads': ['Tweed'], 'Wagga Wagga': ['Wagga'], 'Alice Springs': ['Alice'], 'Sunshine Coast': ['Maroochydore'], 'Gold Coast': ['Surfers Paradise'], 'Denham': ['Shark Bay'],
+ALSO = {'Dongara': ['Port Denison', 'Dongara Port Denison'], 'Kalgoorlie-Boulder': ['Kalgoorlie', 'Kal'], 'Central Coast': ['Gosford'], 'Tweed Heads': ['Tweed'], 'Wagga Wagga': ['Wagga'], 'Alice Springs': ['Alice'], 'Sunshine Coast': ['Maroochydore'], 'Gold Coast': ['Surfers Paradise'], 'Denham': ['Shark Bay'],
         'Wurrumiyanga': ['Nguiu'], 'Nhulunbuy': ['Gove'], 'Hermannsburg': ['Ntaria'], 'Yulara': ['Ayers Rock', 'Uluru'], 'Kingston SE': ['Kingston'], 'Cowes': ['Phillip Island'], 'Kingscote': ['Kangaroo Island'], 'Currie': ['King Island'], 'Whitemark': ['Flinders Island'],
         'Thursday Island': ['Waiben'], 'Wadeye': ['Port Keats'], 'Galiwinku': ['Elcho Island']}
 
@@ -133,13 +135,15 @@ for state, name in wanted:
     here = [p for _, p in sorted(spots[IN.get(name, name).title(), state], key=lambda t: -t[0])]
     found = [i for i, r in enumerate(towns) if r['state_name_2021'] == long and name.lower().replace('-', ' - ') in re.split(r' \(L\)| \(|\)', r['ucl_name_2021'].lower()) + [re.sub(r' \(.*?\)', '', r['ucl_name_2021'].lower())]
              or r['state_name_2021'] == long and name.lower() in [p.strip().lower() for q in re.split(r'[()]', r['ucl_name_2021']) for p in re.split(r' - | Part', q)]]
-    if len(found) > 1:
+    if name in PARTS:
+        found = [next(i for i, r in enumerate(towns) if r['ucl_name_2021'] == q and r['state_name_2021'] == long) for q in PARTS[name]]
+    elif len(found) > 1:
         found.sort(key=lambda i: -people[i])
     src = ''
     if name in COUNCIL:
         n = next(cpeople[i] for i, r in enumerate(councils) if r['lga_name_2021'] == name); spot = here[0]; src = 'council area'
     elif found:
-        n = people[found[0]]; g = shapes[found[0]]
+        n = sum(people[i] for i in found) if name in PARTS else people[found[0]]; g = shapes[found[0]]
         part = max(getattr(g, 'geoms', [g]), key=lambda p: p.area)
         spot = here[0] if here and g.distance(here[0]) < .01 else part.centroid if part.contains(part.centroid) else part.representative_point()
         src = towns[found[0]]['ucl_name_2021']

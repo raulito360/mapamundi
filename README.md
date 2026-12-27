@@ -1,6 +1,6 @@
 # Mapamundi
 
-A geography game for learning where all 197 countries are, with their capitals and flags, the states and provinces of four countries, the 350 suburbs and 110 main roads of Perth, Western Australia, 279 towns and cities across Australia, and the neighbourhoods of Buenos Aires. **Play it: https://raulito360.github.io/mapamundi/**
+A geography game for learning where all 197 countries are, with their capitals and flags, the states and provinces of four countries, the 350 suburbs and 110 main roads of Perth, Western Australia, 299 towns and cities across Australia, and the neighbourhoods of Buenos Aires. **Play it: https://raulito360.github.io/mapamundi/**
 
 Or open `index.html` in a browser; there is no build step or install.
 
