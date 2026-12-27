@@ -5,7 +5,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const C = Object.fromEntries(COUNTRIES.map((c, i) => [c.id, Object.assign(c, {i})])); // every place by id
 const REGIONS = [['world', 'The whole world'], ['africa', 'Africa'], ['asia', 'Asia'], ['europe', 'Europe'], ['namerica', 'North & Central America'], ['samerica', 'South America'], ['oceania', 'Oceania']];
 const AREAS = [['perth', 'All of Perth'], ['perth-city', 'City, South Perth & Vic Park'], ['perth-west', 'Western suburbs'], ['perth-stirling', 'Stirling, Bayswater & Bassendean'], ['perth-joondalup', 'Joondalup'], ['perth-wanneroo', 'Wanneroo'], ['perth-swan', 'Swan'], ['perth-hills', 'Kalamunda & Mundaring'], ['perth-canning', 'Belmont, Canning & Gosnells'], ['perth-armadale', 'Armadale & Serpentine'], ['perth-fremantle', 'Fremantle & Melville'], ['perth-cockburn', 'Cockburn'], ['perth-rockingham', 'Rockingham & Kwinana']];
-// Kinds of place besides countries. Their ids start with the kind: "p-subiaco", "s-us-texas", "b-palermo", "r-leach-highway". `at` is where the chosen part is kept.
+// Kinds of place besides countries. Their ids start with the kind: "p-subiaco", "s-us-texas", "b-palermo", "r-leach-highway", "a-bendigo". `at` is where the chosen part is kept.
 // Just after an update a phone can hold the new app.js and the old index.html, which does not load the newer files.
 const SETS = {
   s: {list: typeof STATES === 'undefined' ? [] : STATES, at: 'state', legend: 'Country', find: 'Find a state or province',
@@ -15,6 +15,8 @@ const SETS = {
     about: 'The set is the 350 suburbs and localities of the 30 councils in metropolitan Perth. A few places with almost no addresses, such as national parks, are left out. Most of the suburb facts come from Wikipedia. Boundaries are from Geoscape Administrative Boundaries, November 2026 (CC BY 4.0). Water and main roads are from Overture Maps and OpenStreetMap contributors (ODbL).'},
   r: {list: typeof ROADS === 'undefined' ? [] : ROADS, at: 'road', legend: 'Which roads', find: 'Find a road', zones: [['r', 'All main roads'], ['r-big', 'Freeways & highways'], ['r-city', 'City & inner suburbs'], ['r-north', 'North of the river'], ['r-south', 'South of the river'], ['r-east', 'East & the hills']], all: 1,
     about: 'The set is 110 main roads of metropolitan Perth: the freeways and highways, and the busiest of the other roads. Roads still being built, such as the Tonkin Highway extension, are left out. Lengths are only for the part inside metropolitan Perth. Roads and route numbers are from Overture Maps and OpenStreetMap contributors, December 2026 (ODbL).'},
+  a: {list: typeof TOWNS === 'undefined' ? [] : TOWNS, at: 'town', legend: 'Which towns', find: 'Find a town or city', zones: [['a', 'All of Australia'], ['a-big', 'Capitals & big cities'], ['a-nsw', 'New South Wales & ACT'], ['a-vic', 'Victoria'], ['a-qld', 'Queensland'], ['a-wa', 'Western Australia'], ['a-sa', 'South Australia'], ['a-tas', 'Tasmania'], ['a-nt', 'Northern Territory']], all: 1,
+    about: `The set is ${typeof TOWNS === 'undefined' ? '' : TOWNS.length} cities and towns: the larger ones in each state and territory, and small ones that are well known or a long way from anywhere else. Populations are for the built-up area, from the 2021 Census (Australian Bureau of Statistics, CC BY 4.0), rounded. Perth’s includes Mandurah and Brisbane’s includes Ipswich. Distances are in a straight line. Positions are from Geoscape (CC BY 4.0) and state borders from Natural Earth.`},
   b: {list: typeof BARRIOS === 'undefined' ? [] : BARRIOS, at: 'barrio', legend: 'Part of Buenos Aires', find: 'Find a neighbourhood', zones: [['b', 'All of Buenos Aires'], ['b-city', 'The city'], ['b-around', 'Around the city']], all: 1,
     about: 'The set is the 48 neighbourhoods (barrios) of the city of Buenos Aires and the 24 districts (partidos) of Greater Buenos Aires. Boundaries are from Overture Maps and OpenStreetMap contributors (ODbL).'},
 };
@@ -23,20 +25,22 @@ for (const c of SETS.s.list) c.sub = c.seat || c.town.join(' and ');
 for (const c of SETS.p.list) {c.sub = c.council.join(' and '); c.also = []}
 for (const c of SETS.b.list) c.sub = c.comuna ? `Comuna ${c.comuna}` : 'Greater Buenos Aires';
 for (const c of SETS.r.list) c.sub = `${c.route || 'Main road'}, ${c.km} km`;
+for (const c of SETS.a.list) c.sub = c.state;
 for (const k in SETS) for (const c of SETS[k].list) C[c.id] = Object.assign(c, {note: '', full: c.name});
 for (const c of SETS.r.list) for (const p of c.via) (C[p].roads ||= []).push(c.id);
 const RNAME = Object.fromEntries([...REGIONS, ...Object.values(SETS).flatMap(s => s.zones)]);
 const NOUN = {'s-us': ['state', 'states'], 's-ca': ['province or territory', 'provinces and territories'], 's-id': ['province', 'provinces'], 's-gb': ['place', 'places'], 's-gb-eng': ['county', 'counties'], 's-gb-sct': ['council area', 'council areas'], 's-gb-wls': ['council area', 'council areas'], 's-gb-nir': ['district', 'districts'],
-  b: ['place', 'places'], 'b-city': ['neighbourhood', 'neighbourhoods'], 'b-around': ['district', 'districts']};
+  'a-big': ['city', 'cities'], b: ['place', 'places'], 'b-city': ['neighbourhood', 'neighbourhoods'], 'b-around': ['district', 'districts']};
 const IS = {'s-us': 'State of the USA', 's-ca': 'Province of Canada', 's-id': 'Province of Indonesia', 's-gb-eng': 'County of England', 's-gb-sct': 'Council area of Scotland', 's-gb-wls': 'Council area of Wales', 's-gb-nir': 'District of Northern Ireland', 'b-city': 'Neighbourhood of the city of Buenos Aires', 'b-around': 'District of Greater Buenos Aires'};
-const STATES_OF = {US: ['s-us', '50 states'], CA: ['s-ca', '13 provinces and territories'], ID: ['s-id', '38 provinces'], GB: ['s-gb', 'counties and areas']};
-const SUBJ = {c: 'Countries', k: 'Capitals', f: 'Flags', s: 'States', p: 'Perth suburbs', r: 'Perth roads', b: 'Buenos Aires'}, ANS = {map: 'Tap the map', choice: 'Multiple choice', type: 'Type it'}, FANS = {name: 'Name the flag', choice: 'Pick the flag', map: 'Find on map', type: 'Type it'}, LEN = {10: '10', 20: '20', all: 'All', t60: '60 s'};
+const STATES_OF = {US: ['s-us', '50 states'], CA: ['s-ca', '13 provinces and territories'], ID: ['s-id', '38 provinces'], GB: ['s-gb', 'counties and areas'], AU: ['a', 'towns and cities'], 'a-perth': ['perth', `${SUBURBS.length} suburbs`]}; // the button on a place's card, to what is inside it
+const SUBJ = {c: 'Countries', k: 'Capitals', f: 'Flags', s: 'States', p: 'Perth suburbs', r: 'Perth roads', a: 'Australian towns', b: 'Buenos Aires'}, ANS = {map: 'Tap the map', choice: 'Multiple choice', type: 'Type it'}, FANS = {name: 'Name the flag', choice: 'Pick the flag', map: 'Find on map', type: 'Type it'}, LEN = {10: '10', 20: '20', all: 'All', t60: '60 s'};
 const ICON = {
   c: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M2 5l9-3 10 3 9-3v17l-9 3-10-3-9 3z" fill="#1f75c8" stroke="#12262d" stroke-width="1.5"/><path d="M6 8l6-2 5 3-2 5-4 1-1 4-4-6z" fill="#fff"/><path d="M20 9l6-2 1 7-5 3-3-4z" fill="#f58fa8"/></svg>',
   k: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M16 1.5l3.1 6.9 7.4.8-5.500 5 1.500 7.300L16 17.800 9.500 21.500 11 14.200 5.500 9.200l7.400-.8z" fill="#d5202c" stroke="#12262d" stroke-width="1.5" stroke-linejoin="round"/></svg>',
   f: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M7 3q5-2 10 0t10 0v12q-5 2-10 0t-10 0z" fill="#fff" stroke="#12262d" stroke-width="1.5"/><path d="M7 7q5-2 10 0t10 0v4q-5 2-10 0t-10 0z" fill="#d5202c"/><path d="M7 2v21" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"/></svg>',
   s: '<svg viewBox="0 0 32 24" aria-hidden="true"><g stroke="#12262d" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 4.5L12 3l1 8-10 1.5z" fill="#ffd83d"/><path d="M12 3l9 1.5 8.5-2-1 9L13 11z" fill="#fb86ab"/><path d="M3 12.5L13 11l1.5 9.5-6-1L4 17z" fill="#3fc9b0"/><path d="M13 11l15.500.5-2 6.5-4.5 3.5-7.5-1z" fill="#9ad14b"/></g></svg>',
   r: '<svg viewBox="0 0 32 24" aria-hidden="true"><rect x="2" y="2" width="28" height="20" rx="4" fill="#9ad14b" stroke="#12262d" stroke-width="1.5"/><path d="M8 21.3L13.5 2.7h5L24 21.3z" fill="#4a5862"/><path d="M16 4v2.5M16 9.5v3.5M16 16v4.5" stroke="#ffd83d" stroke-width="1.8"/></svg>',
+  a: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M15.6 1.3L15.7 2.0L14.3 2.5L14.0 4.0L11.9 3.2L9.0 6.9L4.9 8.5L5.0 11.5L4.2 11.0L5.9 15.1L5.5 16.8L7.2 17.4L14.9 14.9L16.6 15.6L17.7 17.3L18.7 15.7L18.2 17.5L18.9 16.7L20.2 19.2L23.8 20.1L25.8 19.0L27.3 15.6L27.8 10.4L27.6 10.9L23.7 6.5L21.5 1.0L20.1 5.7L17.4 3.8L18.0 1.8zM24.6 22.7L23.5 23.0L22.8 21.1L24.8 21.2z" fill="#f59a3c" stroke="#12262d" stroke-width="1.5" stroke-linejoin="round"/><circle cx="22.8" cy="14.4" r="2.6" fill="#fff" stroke="#12262d" stroke-width="1.4"/></svg>',
   b: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M3 21.5h26" stroke="#1f75c8" stroke-width="2.5" stroke-linecap="round"/><path d="M14 5l2-4 2 4 1.3 14h-6.6z" fill="#fff" stroke="#12262d" stroke-width="1.5" stroke-linejoin="round"/><path d="M11 19h10v2.5H11z" fill="#6cb4ee" stroke="#12262d" stroke-width="1.5" stroke-linejoin="round"/></svg>',
   p: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 19.500h30" stroke="#1f75c8" stroke-width="3" stroke-linecap="round"/><path d="M9.500 5.500c-.6-1.400-2.800-1.300-3 .3-.2 1.300 1.500 1.700 2.200 3 .9 1.800-1.700 3.700-1.500 6.200.2 2.700 2.500 4 6 4h8c4 0 6.300-2.800 7.300-8.500-2.500 1.300-4 1.200-6 .7-4-1-8-.6-10.300 1.800 1.200-2.700-.9-4.700-2.700-7.500z" fill="#12262d" stroke="#fff" stroke-width=".8"/><path d="M6.700 4.500L2.800 6.600l3.900.7z" fill="#d5202c"/></svg>'};
 const TINY = 1200; // km²
@@ -46,7 +50,7 @@ const LS = 'mapamundi.progress', LP = 'mapamundi.prefs';
 
 // ---- saved state. cards: "FR_c": [box, due day, last answered (seconds)]
 const blank = () => ({cards: {}, best: {}, day: 0, run: 0, reset: 0});
-let S = blank(), P = {region: 'africa', area: 'perth-city', state: 's-us', barrio: 'b-city', road: 'r-big', subj: 'c', ans: 'map', ansF: 'name', wall: true, len: '10', tiny: true, names: true}, R = null, open = null, sync = 'local';
+let S = blank(), P = {region: 'africa', area: 'perth-city', state: 's-us', barrio: 'b-city', road: 'r-big', town: 'a-big', subj: 'c', ans: 'map', ansF: 'name', wall: true, len: '10', tiny: true, names: true}, R = null, open = null, sync = 'local';
 const load = (k, into) => {try {const x = JSON.parse(localStorage.getItem(k) || 'null'); if (x && typeof x === 'object') Object.assign(into, x)} catch {}};
 load(LS, S); load(LP, P);
 if (SETS[P.subj] && !SETS[P.subj].list.length) P.subj = 'c';
@@ -88,7 +92,7 @@ async function connect() {
 const key = (id, s) => id + '_' + s, box = (id, s) => S.cards[key(id, s)]?.[0] || 0;
 const zone = () => P[SETS[P.subj]?.at || 'region']; // the chosen continent, country or part of a city
 const kindOf = r => r.startsWith('perth') ? 'p' : r.length === 1 ? r : kind(r); // of a zone
-const isIn = (id, r) => kind(id) ? kind(id) === kindOf(r) && (r === 'perth' || r === C[id].region || C[id].region.startsWith(r + '-')) : r === 'world' || C[id].region === r;
+const isIn = (id, r) => kind(id) ? kind(id) === kindOf(r) && (r === 'perth' || r === 'a-big' && !!C[id].big || r === C[id].region || C[id].region.startsWith(r + '-')) : r === 'world' || C[id].region === r;
 const placesOf = r => SETS[kindOf(r)]?.list || COUNTRIES;
 const inRegion = (r = zone()) => placesOf(r).filter(c => isIn(c.id, r) && (P.tiny || c.area >= TINY || kind(c.id))).map(c => c.id);
 const known = (r, s) => inRegion(r).filter(id => box(id, s) >= 3).length;
@@ -158,7 +162,7 @@ function wall() {
 function card(id) {
   open = id; const el = $('#card'); el.hidden = !id; GeoMap.side = id && innerWidth > 760 ? 372 : 0; GeoMap.draw(); if (!id) return;
   const c = C[id], k = kind(id), of = !R && STATES_OF[id], lv = s => `${SUBJ[s]} ${[1, 2, 3, 4, 5].map(n => `<i class="${box(id, s) >= n ? 'f' : ''}"></i>`).join('')}`;
-  el.innerHTML = `<div class="top">${k ? '' : flag(id, 76)}<div><h2>${esc(c.name)}</h2>${c.line ? `<p>${esc(c.route || 'Main road')}</p>` : IS[c.region] ? `<p>${TERRITORY.test(id) ? 'Territory of Canada' : IS[c.region]}</p>` : c.full !== c.name ? `<p>${esc(c.full)}</p>` : ''}</div><button type="button" class="x" data-do="close" aria-label="Close">×</button></div>${k ? placeFacts(c) : facts(c)}${didYouKnow(id)}${of && SETS.s.list.length ? `<button type="button" data-do="states" data-zone="${of[0]}">Learn its ${of[1]}</button>` : ''}
+  el.innerHTML = `<div class="top">${k ? '' : flag(id, 76)}<div><h2>${esc(c.name)}</h2>${c.line ? `<p>${esc(c.route || 'Main road')}</p>` : c.pop ? `<p>${esc(c.capital ? capitalOf(c) : c.state)}</p>` : IS[c.region] ? `<p>${TERRITORY.test(id) ? 'Territory of Canada' : IS[c.region]}</p>` : c.full !== c.name ? `<p>${esc(c.full)}</p>` : ''}</div><button type="button" class="x" data-do="close" aria-label="Close">×</button></div>${k ? placeFacts(c) : facts(c)}${didYouKnow(id)}${of && SETS[kindOf(of[0])].list.length ? `<button type="button" data-do="states" data-zone="${of[0]}">Learn its ${of[1]}</button>` : ''}
   <div class="lv">${(k ? [k] : ['c', 'k', 'f']).map(s => `<span aria-label="${SUBJ[s]}: level ${box(id, s)} of 5">${lv(s)}</span>`).join('')}</div>`;
   el.scrollTop = 0;
 }
@@ -166,15 +170,19 @@ const TERRITORY = /^s-ca-(yukon|nunavut|northwest-territories)$/;
 const factsOf = id => (kind(id) === '' ? FACTS : typeof SUBURB_FACTS === 'undefined' ? {} : SUBURB_FACTS)[id] || [];
 const didYouKnow = id => {const a = factsOf(id); return a.length ? `<div class="know"><b>Did you know?</b>${a.length > 1 ? `<ul>${a.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : `<p>${esc(a[0])}</p>`}</div>` : ''};
 const oneFact = id => {const a = factsOf(id), f = a[Math.floor(Math.random() * a.length)]; return `<div class="know">${kind(id) ? `<p>${esc(whereIs(C[id]))}</p>` : ''}${f ? `<b>Did you know?</b><p>${esc(f)}</p>` : ''}</div>`};
+const capitalOf = c => c.id === 'a-canberra' ? 'Capital of Australia' : `Capital of ${c.state.replace(/^North/, 'the North')}`;
+const people = n => n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.0', '')} million` : n.toLocaleString('en');
+const seatOf = c => SETS.a.list.find(t => t.capital && t.state === c.state).name; // the capital of a town's state
+const fromSeat = c => `${c.km.toLocaleString('en')} km ${c.dir} of ${seatOf(c)}`;
 const fromCity = c => c.km < 1 ? 'In the city centre' : `${c.km} km ${c.dir} of the city centre`;
 const fromTo = c => {const [a, b] = c.ends.map(i => i ? C[i].name : 'the edge of Perth'); return a === b ? `in ${a}` : `from ${a} to ${b}`};
 const meets = (c, n) => {const a = c.near.map(i => C[i].name); return a.length > n + 1 ? `${a.slice(0, n).join(', ')} and ${a.length - n} more main roads` : list(a)};
 const mainly = c => c.seat ? `The capital of ${c.name} is ${c.seat}.` : !c.town || c.town.join() === c.name ? '' : `${c.town.length > 1 ? 'The main towns are' : 'The main town is'} ${list(c.town)}.`;
 const borders = c => c.near.length ? `${list(c.near.slice(0, 5).map(n => C[n].name))}` : '';
-const whereIs = c => c.line ? `${c.name}${c.route ? ` (${c.route})` : ''} runs ${c.km} km ${fromTo(c)}.${c.near.length ? ` It meets ${meets(c, 4)}.` : ''}` : c.km === undefined ? `${mainly(c)} ${borders(c) ? `${mainly(c) ? 'It' : c.name} borders ${borders(c)}.` : 'It has no land borders with the others.'}`.trim()
+const whereIs = c => c.pop ? `${c.name} is ${c.capital ? capitalOf(c).replace(/^C/, 'the c') : `in ${c.state.replace(/^North/, 'the North')}, ${fromSeat(c)}`}. About ${people(c.pop)} people live there.` : c.line ? `${c.name}${c.route ? ` (${c.route})` : ''} runs ${c.km} km ${fromTo(c)}.${c.near.length ? ` It meets ${meets(c, 4)}.` : ''}` : c.km === undefined ? `${mainly(c)} ${borders(c) ? `${mainly(c) ? 'It' : c.name} borders ${borders(c)}.` : 'It has no land borders with the others.'}`.trim()
   : `${c.name}${c.post ? ` (${c.post})` : ''} is ${fromCity(c).replace(/^In/, 'in')}${borders(c) ? `, next to ${borders(c)}` : ''}.`;
 const rows = a => `<dl class="facts">${a.filter(x => x[1]).map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl>`;
-const placeFacts = c => c.line ? rows([['Runs', `${c.km} km, ${esc(fromTo(c))}`], ['Meets', c.near.length && links(c.near)], ['Suburbs', links(c.via)]]) : rows([['Postcode', c.post === undefined ? '' : c.post || 'None'], ['Council', c.council && esc(c.council.join(', '))], ['Capital', c.seat && esc(c.seat)], [c.town?.length > 1 ? 'Main towns' : 'Main town', c.town && esc(c.town.join(', '))],
+const placeFacts = c => c.pop ? rows([['Population', `${people(c.pop)} (2021)`], ['Where', !c.capital && fromSeat(c)], ['Nearest places', links(c.near)]]) : c.line ? rows([['Runs', `${c.km} km, ${esc(fromTo(c))}`], ['Meets', c.near.length && links(c.near)], ['Suburbs', links(c.via)]]) : rows([['Postcode', c.post === undefined ? '' : c.post || 'None'], ['Council', c.council && esc(c.council.join(', '))], ['Capital', c.seat && esc(c.seat)], [c.town?.length > 1 ? 'Main towns' : 'Main town', c.town && esc(c.town.join(', '))],
   ['Comuna', c.comuna], ['Local name', c.local && esc(c.local)], ['Where', c.km !== undefined && fromCity(c)], ['Area', `${c.area.toLocaleString('en')} km²`], ['Addresses', c.homes?.toLocaleString('en')], ['Neighbours', c.near.length ? neighbours(c) : kind(c.id) === 's' ? 'No land borders with the others' : 'It’s an island'], ['Main roads', c.roads && links(c.roads)]]);
 const links = ids => R && kind(ids[0]) !== kindOf(R.region) ? esc(ids.map(n => C[n].name).join(', ')) : `<span class="near">${ids.map(n => `<button type="button" data-goto="${n}">${esc(C[n].name)}</button>`).join('')}</span>`; // on the results page, only places on the same map
 const neighbours = c => links(c.near);
@@ -207,7 +215,7 @@ function play() {
   clock = setInterval(() => {if (document.hidden || $('#quit').open) return; R.secs++; if (R.limit) {const e = $('#left'); if (e) e.textContent = Math.max(0, R.limit - R.secs); const b = $('.meter i'); if (b) b.style.width = Math.max(0, 1 - R.secs / R.limit) * 100 + '%'; if (R.secs >= R.limit) finish()}}, 1000);
   ask();
 }
-const noun = (z = R.region) => NOUN[z] || ({p: ['suburb', 'suburbs'], r: ['road', 'roads']}[kindOf(z)] || ['country', 'countries']);
+const noun = (z = R.region) => NOUN[z] || ({p: ['suburb', 'suburbs'], r: ['road', 'roads'], a: ['place', 'places']}[kindOf(z)] || ['country', 'countries']);
 function ask() {
   const q = cur(), c = C[q.id], s = R.subj; clearTimeout(advance);
   askedAt = performance.now(); R.tries = 0; R.hint = 0; R.state = q.intro ? 'intro' : 'ask'; GeoMap.tags([]); say(''); card(null);
@@ -221,6 +229,7 @@ function ask() {
   let html; const beside = (t, none) => `<p>${c.near.length ? `${t} ${esc(list(c.near.map(n => C[n].name)))}.` : none}</p>`;
   if (q.intro && s === 's') html = `<div class="ask">${big(c.name)}<p>${c.seat ? `Capital: <b>${esc(c.seat)}</b>` : `Main town${c.town.length > 1 ? 's' : ''}: <b>${esc(list(c.town))}</b>`}</p></div>${beside('Borders', 'It has no land borders with the others.')}`;
   else if (q.intro && s === 'b') html = `<div class="ask">${big(c.name)}<p>${esc(fromCity(c))}</p></div>${c.town && c.town[0] !== c.name ? `<p>Main town: <b>${esc(c.town[0])}</b></p>` : ''}${beside('Next to')}`;
+  else if (q.intro && s === 'a') html = `<div class="ask">${big(c.name)}<p>${esc(c.capital ? capitalOf(c) : `${c.state}, ${fromSeat(c)}`)}</p></div><p>Population: <b>${people(c.pop)}</b></p>${beside('Nearest places:')}`;
   else if (q.intro && s === 'r') html = `<div class="ask">${big(c.name)}<p>${c.route ? `<b>${esc(c.route)}</b>, ` : ''}${c.km} km ${esc(fromTo(c))}</p></div>${c.near.length ? `<p>Meets ${esc(meets(c, 4))}.</p>` : ''}`;
   else if (q.intro && s === 'p') html = `<div class="ask">${big(c.name)}<p>${esc(fromCity(c))}</p></div><p>${c.post ? `Postcode <b>${c.post}</b>. ` : ''}Council: ${esc(list(c.council))}.</p>${beside('Next to', 'It’s an island.')}${didYouKnow(q.id)}`;
   else if (q.intro) html = `<div class="ask wf">${flag(q.id, 104)}<div>${big(c.name)}<p>Capital: <b>${esc(c.cap)}</b></p></div></div><p>${c.near.length ? `Borders ${esc(list(c.near.map(n => C[n].name)))}.` : 'It has no land borders.'} ${esc(c.note)}</p>${didYouKnow(q.id)}`;
@@ -337,7 +346,7 @@ function finish() {
 
 // ---- controls
 const pickNew = () => { // the largest unseen place, the suburb with the most addresses or the most important road, and its nearest unseen neighbours
-  const f = fresh(), by = id => C[id].homes ?? C[id].area ?? 1000 * (4 - C[id].level) + C[id].km; if (!f.length) return []; const lead = f.reduce((a, b) => by(b) > by(a) ? b : a), n = near(lead, f);
+  const f = fresh(), by = id => C[id].pop ?? C[id].homes ?? C[id].area ?? 1000 * (4 - C[id].level) + C[id].km; if (!f.length) return []; if (zone() === 'a-big') return f.sort((a, b) => by(b) - by(a)).slice(0, 5); const lead = f.reduce((a, b) => by(b) > by(a) ? b : a), n = near(lead, f);
   return [lead, ...n.filter(x => C[lead].near.includes(x)), ...n.filter(x => !C[lead].near.includes(x))].slice(0, 5);
 };
 const DO = {
@@ -348,8 +357,8 @@ const DO = {
   quit: () => {if (!R.asked) return home(); clearTimeout(advance); $('#quit h2').textContent = `End this ${R.kind === 'learn' ? 'lesson' : R.kind}?`; $('#quit p').textContent = `You’ve answered ${R.asked} so far. ${R.kind === 'learn' ? 'What you’ve finished is saved.' : 'Those answers are saved.'}`; $('#quit').returnValue = ''; $('#quit').showModal()},
   stay: () => $('#quit').close(), end: () => $('#quit').close('end'),
   install: async () => {if (offer) {offer.prompt(); offer = null; offerApp()} else {const d = await desktop; try {await (d.install.open && await d.install.state() === 'installed' ? d.install.open() : d.install.request())} catch {} offerApp()}},
-  states: b => {P.subj = 's'; P.state = b.dataset.zone; put(LP, P); shut(); home(); $('#panel').scrollTop = 0},
-  hint: () => {if (R.state !== 'ask' || early()) return; R.hint = 1; R.moved = 1; GeoMap.focus(cur().id, 5); hintOff(); fb('It’s somewhere in this view.')},
+  states: b => {const z = b.dataset.zone; P.subj = kindOf(z); P[SETS[P.subj].at] = z; put(LP, P); shut(); home(); $('#panel').scrollTop = 0},
+  hint: () => {if (R.state !== 'ask' || early()) return; R.hint = 1; R.moved = 1; if (R.subj === 'a') {const t = Math.random() * 6.28; GeoMap.focus(cur().id, 2, 650, [.5 * Math.cos(t), .5 * Math.sin(t)])} else GeoMap.focus(cur().id, 5); hintOff(); fb('It’s somewhere in this view.')},
   erase: b => {if (b.dataset.sure) {S = {...blank(), reset: now()}; save(); streak(); home()} else {b.dataset.sure = 1; b.textContent = 'Tap again to erase everything'}},
 };
 const hintOff = () => {const b = $('[data-do=hint]'); if (b) b.disabled = true};
