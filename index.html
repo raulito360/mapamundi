@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#ffd84a" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#10222b" media="(prefers-color-scheme:dark)">
 <meta name="apple-mobile-web-app-title" content="Mapamundi"><meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta name="claude:search" content="A geography game for learning where all 197 countries are, with their capitals and flags, the states and provinces of the USA, Canada, Indonesia and the UK, the 350 suburbs of Perth, Western Australia, and the neighbourhoods of Buenos Aires. Take short lessons, then quiz yourself by tapping a colourful map, choosing or typing. Countries and suburbs have facts. Flag wall and flag quizzes, spaced repetition. Similar to geotrainer or Seterra.">
+<meta name="claude:search" content="A geography game for learning where all 197 countries are, with their capitals and flags, the states and provinces of the USA, Canada, Indonesia and the UK, the 350 suburbs and 110 main roads of Perth, Western Australia, and the neighbourhoods of Buenos Aires. Take short lessons, then quiz yourself by tapping a colourful map, choosing or typing. Countries and suburbs have facts. Flag wall and flag quizzes, spaced repetition. Similar to geotrainer or Seterra.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
@@ -45,8 +45,8 @@ header{grid-area:head;display:flex;align-items:center;gap:10px;padding:10px 20px
 #map{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #map.hit{cursor:pointer}#map.drag{cursor:grabbing}
 
-.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.modes button{display:grid;justify-items:center;gap:3px;padding:8px 4px 7px}
+.modes{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px}
+.modes button{display:grid;justify-items:center;gap:3px;padding:8px 0 7px;font-size:15px;grid-column:span 4}.modes button:nth-child(-n+4){grid-column:span 3}
 .modes svg{width:40px;height:30px}
 .modes button[aria-pressed=true]{background:var(--on);color:var(--on-ink)}
 fieldset{border:0;margin:0;padding:0}
@@ -159,6 +159,7 @@ dialog h2{font-size:30px}dialog p{margin:8px 0 18px}
  .tools{inset:8px 8px auto}#wall{border-top-width:62px;padding:0 12px 16px}.tools button{padding:6px 10px}#wall section>div{grid-template-columns:repeat(auto-fill,minmax(98px,1fr))}.modes button{min-height:0}
  body[data-screen=home] #stage:has(#wall:not([hidden])){flex-basis:50%}.score{font-size:72px}
 }
+@media(max-width:350px){.modes button{font-size:13px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -189,6 +190,7 @@ dialog h2{font-size:30px}dialog p{margin:8px 0 18px}
 <script src="world.js"></script>
 <script src="perth.js"></script>
 <script src="suburb-facts.js"></script>
+<script src="roads.js"></script>
 <script src="states.js"></script>
 <script src="baires.js"></script>
 <script src="map.js"></script>
