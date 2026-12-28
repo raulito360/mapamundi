@@ -380,17 +380,22 @@ const GeoMap = (() => {
     W = r.width; H = r.height; dpr = Math.min(3, devicePixelRatio || 1); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     if (!S) return;
     cancelAnimationFrame(fly); home = fitBox(S.frame, 14);
-    if (goal) focusOn(goal[0], goal[1], 0, goal[2]); else if (was && Math.abs(was.k - 1) > .02) {const k = home.k * was.k; view = clamp({k, x: W / 2 - was.c[0] * k, y: H / 2 - was.c[1] * k})} else view = home;
+    if (goal) goal(0); else if (was && Math.abs(was.k - 1) > .02) {const k = home.k * was.k; view = clamp({k, x: W / 2 - was.c[0] * k, y: H / 2 - was.c[1] * k})} else view = home;
     paint();
   });
-  let goal = null; // last country zoomed to, so a resize keeps it centred
-  function focusOn(id, room = 5, ms = 650, off = null) { // `off`: for a hint, how far from the middle to put a town, as a dot in the middle would give it away
-    const i = S.by[id]; if (!i) return; goal = [id, room, off];
+  let goal = null; // goes back to what was last zoomed to, so a resize keeps it in view
+  function focusOn(id, room = 5, ms = 650) {
+    const i = S.by[id]; if (!i) return; goal = t => focusOn(id, room, t);
     const others = S.items.filter(o => o !== i).map(o => Math.hypot(o.c[0] - i.mid[0], o.c[1] - i.mid[1])).sort((a, b) => a - b);
-    const r = S.dots ? Math.max(room * 80 * S.km, others[off ? 4 : 2] * (off ? 1.4 : 1.15)) : Math.max(Math.max(i.w, i.h) * room / (S.lines ? 4 : 2), others[2] * 1.15), k = Math.max(home.k, Math.min(home.k * 14, Math.min(W, H) / (2 * r)));
+    const r = S.dots ? Math.max(room * 80 * S.km, others[2] * 1.15) : Math.max(Math.max(i.w, i.h) * room / (S.lines ? 4 : 2), others[2] * 1.15), k = Math.max(home.k, Math.min(home.k * 14, Math.min(W, H) / (2 * r)));
     if (k < home.k * 1.05 && !api.side) return go(home, ms);
-    const [ox, oy] = off && S.dots ? off.map(v => v * Math.min(W, H) / 2) : [0, 0];
-    go({k, x: (W - api.side) / 2 + ox - i.mid[0] * k, y: H / 2 + oy - i.mid[1] * k}, ms);
+    go({k, x: (W - api.side) / 2 - i.mid[0] * k, y: H / 2 - i.mid[1] * k}, ms);
+  }
+  function fitTo(ids, ms = 650) { // several places at once
+    const own = S.dots ? 60 * S.km : 0, b = ids.map(id => S.by[id]).filter(Boolean).map(i => [i.mid[0] - i.w / 2 - own, i.mid[1] - i.h / 2 - own, i.mid[0] + i.w / 2 + own, i.mid[1] + i.h / 2 + own]);
+    if (!b.length) return; goal = t => fitTo(ids, t);
+    const f = [0, 1, 2, 3].map(n => Math[n < 2 ? 'min' : 'max'](...b.map(q => q[n]))), to = fitBox(f, Math.min(W, H) * .12), k = Math.min(to.k, home.k * 14);
+    go(k < home.k * 1.1 ? home : {k, x: W / 2 - k * (f[0] + f[2]) / 2, y: (H + top) / 2 - k * (f[1] + f[3]) / 2}, ms);
   }
   new MutationObserver(readColors).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', readColors);
@@ -401,7 +406,7 @@ const GeoMap = (() => {
     init() {readColors(); resize.observe(cv)},
     show(region) {api.region = region; S = project(region); goal = null; tags = []; hover = null; if (W) {home = fitBox(S.frame, 14); view = home; paint()}},
     room(t) {if (t === top) return; top = t; if (S && W) {goal = null; home = fitBox(S.frame, 14); view = home; draw()}},
-    fit: (ms) => {goal = null; go(home, ms)}, focus: focusOn, draw,
+    fit: (ms) => {goal = null; go(home, ms)}, focus: focusOn, fitTo, draw,
     tags: t => {tags = t; draw()},
     screen: id => {const i = S.by[id]; return i && [i.c[0] * view.k + view.x, i.c[1] * view.k + view.y]},
     visible: id => {const p = api.screen(id); return p && p[0] > 10 && p[0] < W - 10 && p[1] > 10 && p[1] < H - 10},

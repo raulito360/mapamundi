@@ -5,7 +5,7 @@ A geography game for learning where all 197 countries are, with their capitals a
 Or open `index.html` in a browser; there is no build step or install.
 
 - **Learn**: short lessons of five neighbouring countries. Each one is introduced, then asked as multiple choice, then on the map.
-- **Quiz**: countries, capitals or flags, answered by tapping the map, choosing or typing. 10, 20 or all countries, or 60 seconds against the clock. You get three tries on the map, and a wrong tap tells you what you hit.
+- **Quiz**: countries, capitals or flags, answered by tapping the map, choosing or typing. 10, 20 or all countries, or 60 seconds against the clock. You get three tries on the map, and a wrong tap tells you what you hit. A hint narrows it down to a few places.
 - **Flags**: a wall of flags grouped by continent (or by part of a continent), and four quizzes: name the flag, pick the flag, find it on the map, or type it. Turn names off to test yourself on the wall.
 - **States**: the 50 US states, 13 Canadian provinces and territories, 38 Indonesian provinces, and the counties, council areas and districts of the United Kingdom (112, or one nation at a time).
 - **Perth**: the same lessons, quizzes and reviews for suburbs, for all of Perth or one of 12 parts. Tap a suburb for its postcode, council, distance from the city, neighbours and a fact or two; search by name or postcode.

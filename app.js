@@ -218,7 +218,7 @@ function play() {
 const noun = (z = R.region) => NOUN[z] || ({p: ['suburb', 'suburbs'], r: ['road', 'roads'], a: ['place', 'places']}[kindOf(z)] || ['country', 'countries']);
 function ask() {
   const q = cur(), c = C[q.id], s = R.subj; clearTimeout(advance);
-  askedAt = performance.now(); R.tries = 0; R.hint = 0; R.state = q.intro ? 'intro' : 'ask'; GeoMap.tags([]); say(''); card(null);
+  askedAt = performance.now(); R.tries = 0; R.hint = 0; R.only = null; R.no = []; R.state = q.intro ? 'intro' : 'ask'; GeoMap.tags([]); say(''); card(null);
   document.body.dataset.ans = q.intro ? 'choice' : q.ans;
   const pickOne = q.ans === 'choice' || q.ans === 'name', flags = s === 'f' && q.ans === 'choice';
   if (!q.intro && pickOne && !q.opts) {
@@ -294,9 +294,10 @@ GeoMap.onTap = (h, p) => {
   if (!R || R.over) {if (h?.id) card(h.id); else {shut(); GeoMap.tags(h?.name ? [{p, text: h.name}] : [])} return}
   const q = cur(); if (R.state !== 'ask' || q.ans !== 'map' || !h || early()) return;
   if (h.name) {GeoMap.tags([{p, text: h.name}]); fb(`${h.name} is not in the quiz. Try again.`); return}
+  if (R.only && !R.only.includes(h.id)) {GeoMap.tags([{id: h.id, text: C[h.id].name}]); fb(`That’s ${C[h.id].name}. Try one of the ${R.only.length} in colour.`); return}
   if (h.id === q.id) {fb(`Right. ${fact(q.id)}`, 'yes'); settle(true); return}
   if (R.subj === 'f' && TWIN[q.id] === h.id) {GeoMap.tags([{id: h.id, text: C[h.id].name}]); fb(`${C[h.id].name} has the same design, but it isn’t the one we want. Try again.`); return}
-  R.tries++; GeoMap.tags([{id: h.id, text: C[h.id].name, bad: 1}]);
+  R.tries++; R.no.push(h.id); GeoMap.tags([{id: h.id, text: C[h.id].name, bad: 1}]);
   const was = `That’s ${C[h.id].name}${R.subj === 'k' ? ` (${C[h.id].cap})` : ''}.`;
   if (R.tries >= 3) {const t = R.tries; reveal(); R.tries = t; fb(`${was} ${fact(q.id)}`, 'no'); return}
   fb(`${was} ${R.tries === 2 ? 'One more try.' : 'Try again.'}`, 'no');
@@ -304,13 +305,14 @@ GeoMap.onTap = (h, p) => {
 GeoMap.want = () => R && !R.over && R.state === 'ask' ? cur().id : null;
 GeoMap.onCrowd = () => say('Zoomed in. Tap again.', 1800);
 GeoMap.canHover = () => !R || R.over || (R.state === 'ask' && cur().ans === 'map');
-GeoMap.ringed = (id, r = R ? R.region : zone()) => isIn(id, r) && (P.tiny || !(C[id].area < TINY) || !!kind(id));
+const among = id => !R?.only || R.state !== 'ask' || R.only.includes(id); // after a hint, only a few places are left to choose from
+GeoMap.ringed = (id, r) => isIn(id, r || (R ? R.region : zone())) && (r || among(id)) && (P.tiny || !(C[id].area < TINY) || !!kind(id));
 GeoMap.roadNames = () => !R && P.names;
 GeoMap.style = id => {
   const c = C[id], full = 'p' + c.color, on = isIn(id, R ? R.region : zone());
   if (!R) return on ? {fill: full, strong: open === id, label: P.names ? c.name : '', mark: box(id, P.subj) >= 3 ? '✓ ' : ''} : {fill: 'terr', strong: open === id};
-  if (!on) return {fill: 'terr'};
-  const f = R.fill[id], q = R.over ? null : cur(), done = R.state === 'done', mine = q?.id === id;
+  if (!on || !among(id)) return {fill: 'terr'};
+  const f = R.only && R.state === 'ask' ? '' : R.fill[id], q = R.over ? null : cur(), done = R.state === 'done', mine = q?.id === id;
   const lit = q && (done || q.intro || q.ans === 'choice' || (q.ans === 'type' && R.subj !== 'f')); // the map is pointing at one place
   if (mine && lit) return {fill: done && R.hit ? 'good' : 'target', strong: true};
   const fill = f === 'ok' ? 'land' : f === 'bad' ? 'hatch' : lit && !done ? 't' + c.color : full; // right first time: white, missed: striped
@@ -358,8 +360,15 @@ const DO = {
   stay: () => $('#quit').close(), end: () => $('#quit').close('end'),
   install: async () => {if (offer) {offer.prompt(); offer = null; offerApp()} else {const d = await desktop; try {await (d.install.open && await d.install.state() === 'installed' ? d.install.open() : d.install.request())} catch {} offerApp()}},
   states: b => {const z = b.dataset.zone; P.subj = kindOf(z); P[SETS[P.subj].at] = z; put(LP, P); shut(); home(); $('#panel').scrollTop = 0},
-  hint: () => {if (R.state !== 'ask' || early()) return; R.hint = 1; R.moved = 1; if (R.subj === 'a') {const t = Math.random() * 6.28; GeoMap.focus(cur().id, 2, 650, [.5 * Math.cos(t), .5 * Math.sin(t)])} else GeoMap.focus(cur().id, 5); hintOff(); fb('It’s somewhere in this view.')},
+  hint: () => {if (R.state !== 'ask' || early()) return; R.hint = R.moved = 1; R.only = few(cur().id); GeoMap.tags([]); GeoMap.fitTo(R.only); hintOff(); fb(`It’s one of these ${R.only.length} ${noun()[1]}.`)},
   erase: b => {if (b.dataset.sure) {S = {...blank(), reset: now()}; save(); streak(); home()} else {b.dataset.sure = 1; b.textContent = 'Tap again to erase everything'}},
+};
+// For a hint: the answer, another place near it, and neighbours of both, so the answer is not always in the middle. Places not answered yet come first, and wrong guesses last.
+const few = id => {
+  const all = inRegion(R.region), n = Math.max(3, Math.min(6, Math.round(all.length / 4))), last = x => R.no.includes(x) ? 2 : R.fill[x] && R.fill[x] !== 'mid' ? 1 : 0, sort = a => a.sort((x, y) => last(x) - last(y));
+  const middle = mix([id, ...sort(near(id, all)).slice(0, n - 1)])[0], a = [...new Set([id, middle])];
+  for (let i = 0; a.length < Math.min(n, all.length); i++) a.push(sort(near(i % 2 ? middle : id, all.filter(x => !a.includes(x))))[0]);
+  return a;
 };
 const hintOff = () => {const b = $('[data-do=hint]'); if (b) b.disabled = true};
 document.addEventListener('click', e => {
