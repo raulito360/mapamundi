@@ -1,13 +1,13 @@
 # Mapamundi
 
-A geography game for learning where all 197 countries are, with their capitals and flags, the states and provinces of four countries, the 350 suburbs and 110 main roads of Perth, Western Australia, 299 towns and cities across Australia, and the neighbourhoods of Buenos Aires. **Play it: https://raulito360.github.io/mapamundi/**
+A geography game for learning where all 197 countries are, with their capitals and flags, the states, provinces and regions of six countries, the 350 suburbs and 110 main roads of Perth, Western Australia, 299 towns and cities across Australia, and the neighbourhoods of Buenos Aires. **Play it: https://raulito360.github.io/mapamundi/**
 
 Or open `index.html` in a browser; there is no build step or install.
 
 - **Learn**: short lessons of five neighbouring countries. Each one is introduced, then asked as multiple choice, then on the map.
 - **Quiz**: countries, capitals or flags, answered by tapping the map, choosing or typing. 10, 20 or all countries, or 60 seconds against the clock. You get three tries on the map, and a wrong tap tells you what you hit. A hint narrows it down to a few places.
 - **Flags**: a wall of flags grouped by continent (or by part of a continent), and four quizzes: name the flag, pick the flag, find it on the map, or type it. Turn names off to test yourself on the wall.
-- **States**: the 50 US states, 13 Canadian provinces and territories, 38 Indonesian provinces, and the counties, council areas and districts of the United Kingdom (112, or one nation at a time).
+- **States**: the 50 US states, 13 Canadian provinces and territories, 38 Indonesian provinces, 16 regions of Chile, 19 departments of Uruguay, and the counties, council areas and districts of the United Kingdom (112, or one nation at a time).
 - **Perth**: the same lessons, quizzes and reviews for suburbs, for all of Perth or one of 12 parts. Tap a suburb for its postcode, council, distance from the city, neighbours and a fact or two; search by name or postcode.
 - **Perth roads**: the freeways, highways and other main roads, all together or in five groups. Tap a road for its route number, length, the roads it meets and the suburbs it passes. The same roads are drawn on the suburb map.
 - **Australian towns**: the capitals and big cities, or the towns of one state or territory at a time. Tap a town for its population, its distance and direction from the state capital, and the places nearest to it.
@@ -51,7 +51,7 @@ Borders: [Natural Earth](https://www.naturalearthdata.com/) 1:50m through world-
 
 The set is the 193 UN members plus Vatican City, Palestine, Kosovo and Taiwan. Changes to the sources are at the top of the build script: capitals with a note (such as Ciudad de la Paz, which replaced Malabo in January 2026), Somaliland drawn within Somalia, Northern Cyprus within Cyprus, and Crimea within Ukraine.
 
-States: the USA and Canada from [Natural Earth](https://www.naturalearthdata.com/) 1:10m, Indonesia and the United Kingdom from [Overture Maps](https://overturemaps.org/) (ODbL). England is shown by ceremonial county, with the City of London counted in Greater London and all of Stockton-on-Tees in Durham. Buenos Aires is from Overture Maps too.
+States: the USA and Canada from [Natural Earth](https://www.naturalearthdata.com/) 1:10m, Indonesia, the United Kingdom, Chile and Uruguay from [Overture Maps](https://overturemaps.org/) (ODbL). Chile is drawn without Easter Island and the Juan Fernández Islands, which are part of Valparaíso, and with the narrowest channels between its southern islands closed. England is shown by ceremonial county, with the City of London counted in Greater London and all of Stockton-on-Tees in Durham. Buenos Aires is from Overture Maps too.
 
 Perth: suburb and council boundaries from [Geoscape Administrative Boundaries](https://data.gov.au/data/dataset/geoscape-administrative-boundaries), November 2026 (CC BY 4.0), through [Hugh Saalmann's GeoParquet copy](https://github.com/minus34/gnaf-loader). Water from [Overture Maps](https://overturemaps.org/) and OpenStreetMap contributors (ODbL). It covers the 30 councils of metropolitan Perth. Localities with under 20 addresses, such as national parks, are left out, except Garden Island and Peron. Each suburb belongs to the council that holds most of it. Main roads and their route numbers are from Overture Maps and OpenStreetMap contributors too (December 2026); a road with two carriageways is drawn as one line, roads still being built are left out, and lengths count only the part inside metropolitan Perth. The suburb facts are written in our own words, mostly from each suburb's [Wikipedia](https://en.wikipedia.org/wiki/List_of_Perth_suburbs) article.
 

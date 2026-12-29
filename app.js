@@ -9,8 +9,8 @@ const AREAS = [['perth', 'All of Perth'], ['perth-city', 'City, South Perth & Vi
 // Just after an update a phone can hold the new app.js and the old index.html, which does not load the newer files.
 const SETS = {
   s: {list: typeof STATES === 'undefined' ? [] : STATES, at: 'state', legend: 'Country', find: 'Find a state or province',
-    zones: [['s-us', 'United States'], ['s-ca', 'Canada'], ['s-id', 'Indonesia'], ['s-gb', 'United Kingdom'], ['s-gb-eng', 'England'], ['s-gb-sct', 'Scotland'], ['s-gb-wls', 'Wales'], ['s-gb-nir', 'Northern Ireland']],
-    about: 'The sets are the 50 states of the USA (Washington DC is not a state), Canada’s 10 provinces and 3 territories, and Indonesia’s 38 provinces. The United Kingdom has the 47 ceremonial counties of England (the City of London is counted in Greater London), the 32 council areas of Scotland, 22 in Wales, and the 11 districts of Northern Ireland. Borders are from Natural Earth for the USA and Canada, and from Overture Maps and OpenStreetMap contributors (ODbL) for the rest.'},
+    zones: [['s-us', 'United States'], ['s-ca', 'Canada'], ['s-id', 'Indonesia'], ['s-cl', 'Chile'], ['s-uy', 'Uruguay'], ['s-gb', 'United Kingdom'], ['s-gb-eng', 'England'], ['s-gb-sct', 'Scotland'], ['s-gb-wls', 'Wales'], ['s-gb-nir', 'Northern Ireland']],
+    about: 'The sets are the 50 states of the USA (Washington DC is not a state), Canada’s 10 provinces and 3 territories, Indonesia’s 38 provinces, Chile’s 16 regions and Uruguay’s 19 departments. Easter Island and the Juan Fernández Islands are part of Valparaíso but too far out to draw. The United Kingdom has the 47 ceremonial counties of England (the City of London is counted in Greater London), the 32 council areas of Scotland, 22 in Wales, and the 11 districts of Northern Ireland. Borders are from Natural Earth for the USA and Canada, and from Overture Maps and OpenStreetMap contributors (ODbL) for the rest.'},
   p: {list: SUBURBS, at: 'area', legend: 'Part of Perth', find: 'Find a suburb', zones: AREAS, all: 1,
     about: 'The set is the 350 suburbs and localities of the 30 councils in metropolitan Perth. A few places with almost no addresses, such as national parks, are left out. Most of the suburb facts come from Wikipedia. Boundaries are from Geoscape Administrative Boundaries, November 2026 (CC BY 4.0). Water and main roads are from Overture Maps and OpenStreetMap contributors (ODbL).'},
   r: {list: typeof ROADS === 'undefined' ? [] : ROADS, at: 'road', legend: 'Which roads', find: 'Find a road', zones: [['r', 'All main roads'], ['r-big', 'Freeways & highways'], ['r-city', 'City & inner suburbs'], ['r-north', 'North of the river'], ['r-south', 'South of the river'], ['r-east', 'East & the hills']], all: 1,
@@ -28,11 +28,14 @@ for (const c of SETS.r.list) c.sub = `${c.route || 'Main road'}, ${c.km} km`;
 for (const c of SETS.a.list) c.sub = c.state;
 for (const k in SETS) for (const c of SETS[k].list) C[c.id] = Object.assign(c, {note: '', full: c.name});
 for (const c of SETS.r.list) for (const p of c.via) (C[p].roads ||= []).push(c.id);
+const kindOf = r => r.startsWith('perth') ? 'p' : r.length === 1 ? r : kind(r); // of a zone
+const isIn = (id, r) => kind(id) ? kind(id) === kindOf(r) && (r === 'perth' || r === 'a-big' && !!C[id].big || r === C[id].region || C[id].region.startsWith(r + '-')) : r === 'world' || C[id].region === r;
+for (const k in SETS) SETS[k].zones = SETS[k].zones.filter(([z]) => !SETS[k].list.length || SETS[k].list.some(c => isIn(c.id, z))); // an old copy of the data may lack the newest parts
 const RNAME = Object.fromEntries([...REGIONS, ...Object.values(SETS).flatMap(s => s.zones)]);
-const NOUN = {'s-us': ['state', 'states'], 's-ca': ['province or territory', 'provinces and territories'], 's-id': ['province', 'provinces'], 's-gb': ['place', 'places'], 's-gb-eng': ['county', 'counties'], 's-gb-sct': ['council area', 'council areas'], 's-gb-wls': ['council area', 'council areas'], 's-gb-nir': ['district', 'districts'],
+const NOUN = {'s-us': ['state', 'states'], 's-ca': ['province or territory', 'provinces and territories'], 's-id': ['province', 'provinces'], 's-cl': ['region', 'regions'], 's-uy': ['department', 'departments'], 's-gb': ['place', 'places'], 's-gb-eng': ['county', 'counties'], 's-gb-sct': ['council area', 'council areas'], 's-gb-wls': ['council area', 'council areas'], 's-gb-nir': ['district', 'districts'],
   'a-big': ['city', 'cities'], b: ['place', 'places'], 'b-city': ['neighbourhood', 'neighbourhoods'], 'b-around': ['district', 'districts']};
-const IS = {'s-us': 'State of the USA', 's-ca': 'Province of Canada', 's-id': 'Province of Indonesia', 's-gb-eng': 'County of England', 's-gb-sct': 'Council area of Scotland', 's-gb-wls': 'Council area of Wales', 's-gb-nir': 'District of Northern Ireland', 'b-city': 'Neighbourhood of the city of Buenos Aires', 'b-around': 'District of Greater Buenos Aires'};
-const STATES_OF = {US: ['s-us', '50 states'], CA: ['s-ca', '13 provinces and territories'], ID: ['s-id', '38 provinces'], GB: ['s-gb', 'counties and areas'], AU: ['a', 'towns and cities'], 'a-perth': ['perth', `${SUBURBS.length} suburbs`]}; // the button on a place's card, to what is inside it
+const IS = {'s-us': 'State of the USA', 's-ca': 'Province of Canada', 's-id': 'Province of Indonesia', 's-cl': 'Region of Chile', 's-uy': 'Department of Uruguay', 's-gb-eng': 'County of England', 's-gb-sct': 'Council area of Scotland', 's-gb-wls': 'Council area of Wales', 's-gb-nir': 'District of Northern Ireland', 'b-city': 'Neighbourhood of the city of Buenos Aires', 'b-around': 'District of Greater Buenos Aires'};
+const STATES_OF = {US: ['s-us', '50 states'], CA: ['s-ca', '13 provinces and territories'], ID: ['s-id', '38 provinces'], CL: ['s-cl', '16 regions'], UY: ['s-uy', '19 departments'], GB: ['s-gb', 'counties and areas'], AU: ['a', 'towns and cities'], 'a-perth': ['perth', `${SUBURBS.length} suburbs`]}; // the button on a place's card, to what is inside it
 const SUBJ = {c: 'Countries', k: 'Capitals', f: 'Flags', s: 'States', p: 'Perth suburbs', r: 'Perth roads', a: 'Australian towns', b: 'Buenos Aires'}, ANS = {map: 'Tap the map', choice: 'Multiple choice', type: 'Type it'}, FANS = {name: 'Name the flag', choice: 'Pick the flag', map: 'Find on map', type: 'Type it'}, LEN = {10: '10', 20: '20', all: 'All', t60: '60 s'};
 const ICON = {
   c: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M2 5l9-3 10 3 9-3v17l-9 3-10-3-9 3z" fill="#1f75c8" stroke="#12262d" stroke-width="1.5"/><path d="M6 8l6-2 5 3-2 5-4 1-1 4-4-6z" fill="#fff"/><path d="M20 9l6-2 1 7-5 3-3-4z" fill="#f58fa8"/></svg>',
@@ -54,6 +57,7 @@ let S = blank(), P = {region: 'africa', area: 'perth-city', state: 's-us', barri
 const load = (k, into) => {try {const x = JSON.parse(localStorage.getItem(k) || 'null'); if (x && typeof x === 'object') Object.assign(into, x)} catch {}};
 load(LS, S); load(LP, P);
 if (SETS[P.subj] && !SETS[P.subj].list.length) P.subj = 'c';
+for (const {zones, at} of Object.values(SETS)) if (!zones.some(([z]) => z === P[at])) P[at] = zones[0][0];
 const put = (k, v) => {try {localStorage.setItem(k, JSON.stringify(v))} catch {}};
 const today = () => {const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5)};
 const now = () => Math.floor(Date.now() / 1000);
@@ -91,8 +95,6 @@ async function connect() {
 // ---- learning
 const key = (id, s) => id + '_' + s, box = (id, s) => S.cards[key(id, s)]?.[0] || 0;
 const zone = () => P[SETS[P.subj]?.at || 'region']; // the chosen continent, country or part of a city
-const kindOf = r => r.startsWith('perth') ? 'p' : r.length === 1 ? r : kind(r); // of a zone
-const isIn = (id, r) => kind(id) ? kind(id) === kindOf(r) && (r === 'perth' || r === 'a-big' && !!C[id].big || r === C[id].region || C[id].region.startsWith(r + '-')) : r === 'world' || C[id].region === r;
 const placesOf = r => SETS[kindOf(r)]?.list || COUNTRIES;
 const inRegion = (r = zone()) => placesOf(r).filter(c => isIn(c.id, r) && (P.tiny || c.area >= TINY || kind(c.id))).map(c => c.id);
 const known = (r, s) => inRegion(r).filter(id => box(id, s) >= 3).length;
@@ -162,7 +164,7 @@ function wall() {
 function card(id) {
   open = id; const el = $('#card'); el.hidden = !id; GeoMap.side = id && innerWidth > 760 ? 372 : 0; GeoMap.draw(); if (!id) return;
   const c = C[id], k = kind(id), of = !R && STATES_OF[id], lv = s => `${SUBJ[s]} ${[1, 2, 3, 4, 5].map(n => `<i class="${box(id, s) >= n ? 'f' : ''}"></i>`).join('')}`;
-  el.innerHTML = `<div class="top">${k ? '' : flag(id, 76)}<div><h2>${esc(c.name)}</h2>${c.line ? `<p>${esc(c.route || 'Main road')}</p>` : c.pop ? `<p>${esc(c.capital ? capitalOf(c) : c.state)}</p>` : IS[c.region] ? `<p>${TERRITORY.test(id) ? 'Territory of Canada' : IS[c.region]}</p>` : c.full !== c.name ? `<p>${esc(c.full)}</p>` : ''}</div><button type="button" class="x" data-do="close" aria-label="Close">×</button></div>${k ? placeFacts(c) : facts(c)}${didYouKnow(id)}${of && SETS[kindOf(of[0])].list.length ? `<button type="button" data-do="states" data-zone="${of[0]}">Learn its ${of[1]}</button>` : ''}
+  el.innerHTML = `<div class="top">${k ? '' : flag(id, 76)}<div><h2>${esc(c.name)}</h2>${c.line ? `<p>${esc(c.route || 'Main road')}</p>` : c.pop ? `<p>${esc(c.capital ? capitalOf(c) : c.state)}</p>` : IS[c.region] ? `<p>${TERRITORY.test(id) ? 'Territory of Canada' : IS[c.region]}</p>` : c.full !== c.name ? `<p>${esc(c.full)}</p>` : ''}</div><button type="button" class="x" data-do="close" aria-label="Close">×</button></div>${k ? placeFacts(c) : facts(c)}${didYouKnow(id)}${of && inRegion(of[0]).length ? `<button type="button" data-do="states" data-zone="${of[0]}">Learn its ${of[1]}</button>` : ''}
   <div class="lv">${(k ? [k] : ['c', 'k', 'f']).map(s => `<span aria-label="${SUBJ[s]}: level ${box(id, s)} of 5">${lv(s)}</span>`).join('')}</div>`;
   el.scrollTop = 0;
 }

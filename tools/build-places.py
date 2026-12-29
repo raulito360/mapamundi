@@ -1,5 +1,5 @@
 """Step 1 of the states and Buenos Aires maps: downloads boundaries and writes places-raw.json for build-places.mjs.
-United States and Canada: Natural Earth 1:10m (public domain). United Kingdom, Indonesia and Buenos Aires: Overture Maps (ODbL).
+United States and Canada: Natural Earth 1:10m (public domain). United Kingdom, Indonesia, Chile, Uruguay and Buenos Aires: Overture Maps (ODbL).
     pip install pyarrow shapely && python build-places.py WORKDIR && node build-places.mjs WORKDIR
 Downloads are kept in WORKDIR and reused."""
 import collections, concurrent.futures as cf, json, math, os, sys, urllib.request
@@ -24,10 +24,9 @@ def natural(name):
     return json.load(open(path))['features']
 
 
-def divisions():
-    path = os.path.join(work, 'divisions.parquet')
+def divisions(name, want):
+    path = os.path.join(work, name + '.parquet')
     if not os.path.exists(path):
-        want = {'GB': {'county'}, 'ID': {'region'}, 'AR': {'region', 'county', 'locality', 'macrohood'}}
         s3 = fs.S3FileSystem(anonymous=True, region='us-west-2')
 
         def keep(c, s, b):
@@ -96,7 +95,7 @@ for key, a3, step, least in (('us', 'USA', .012, 60), ('ca', 'CAN', .03, 400)):
     dc = whole.pop('DC', None); land.pop('DC', None)
     out[key] = {'places': pack(whole, step, least, .004, .05, land), 'other': [{'name': 'Washington DC (not a state)', 'geometry': mapping(polys(dc))}] if dc else []}
 
-rows = divisions()
+rows = divisions('divisions', {'GB': {'county'}, 'ID': {'region'}, 'AR': {'region', 'county', 'locality', 'macrohood'}})
 # United Kingdom: England by ceremonial county, the rest by council area or district
 COUNTY = {
     'Bedfordshire': 'Bedford|Central Bedfordshire|Luton', 'Berkshire': 'Bracknell Forest|Reading|Slough|West Berkshire|Windsor and Maidenhead|Wokingham',
@@ -137,11 +136,29 @@ local = {ISLAND.get(r['en'], r['en']): r['name'] for r in rows if r['country'] =
 out['id'] = {'places': pack(idn, .02, 60, .002, .02), 'other': []}
 for p in out['id']['places']:
     p['local'] = local[p['name']]
+# Chile by region and Uruguay by department
+CHILE = dict(zip('AP TA AN AT CO VS RM LI ML NB BI AR LR LL AI MA'.split(), 'Arica y Parinacota|Tarapacá|Antofagasta|Atacama|Coquimbo|Valparaíso|Santiago Metropolitan Region|O’Higgins|Maule|Ñuble|Biobío|Araucanía|Los Ríos|Los Lagos|Aysén|Magallanes'.split('|')))
+south = divisions('chile-uruguay', {'CL': {'region'}, 'UY': {'region'}})
+for key, step, least, gap, share in (('cl', .02, 150, .002, .02), ('uy', .004, 1, .002, .02)):
+    whole = {CHILE[r['region'][3:]] if key == 'cl' else r['name']: r['geom'] for r in south if r['country'] == key.upper()}
+    assert len(whole) == {'cl': 16, 'uy': 19}[key]
+    drawn = dict(whole)
+    for n in ('Aysén', 'Magallanes') if key == 'cl' else ():  # close the narrowest channels between the islands of the south
+        full = whole[n].simplify(.005).buffer(.05, quad_segs=2).buffer(-.05, quad_segs=2)
+        drawn[n] = shapely.make_valid(unary_union([whole[n], full.difference(unary_union([g for m, g in drawn.items() if m != n]))]))
+    out[key] = {'places': pack(whole, step, least, gap, share), 'other': []}
+    if key == 'cl':
+        slim = thin(drawn, step, least)
+        for p in out[key]['places']:
+            p['geometry'] = mapping(slim[p['name']])
+    if key == 'cl':  # Easter Island and Juan Fernández are too far out to draw, but count in the area
+        for p in out[key]['places']:
+            p['geometry'] = mapping(polys(shape(p['geometry']).intersection(box(-77, -60, -60, -10)), least))
 # Lakes
-for key, least in (('us', 1500), ('ca', 1500), ('gb', 100), ('id', 300)):
+for key, least in (('us', 1500), ('ca', 1500), ('gb', 100), ('id', 300), ('cl', 300), ('uy', 200)):
     around = unary_union([shape(p['geometry']) for p in out[key]['places']]).envelope
     ls = [shapely.make_valid(shape(f['geometry'])) for f in lakes]
-    ls = [polys(g.simplify(.002 if key == 'gb' else .01)) for g in ls if 'Polygon' in g.geom_type and g.intersects(around) and km2(g) > least]
+    ls = [polys(g.simplify(.002 if key in ('gb', 'uy') else .01)) for g in ls if 'Polygon' in g.geom_type and g.intersects(around) and km2(g) > least]
     out[key]['water'] = mapping(polys(unary_union(ls)))
 
 # Buenos Aires: the 48 neighbourhoods of the city and the 24 districts of Greater Buenos Aires

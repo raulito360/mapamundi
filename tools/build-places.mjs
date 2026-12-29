@@ -19,7 +19,11 @@ Ontario: Toronto|Prince Edward Island: Charlottetown|Quebec: Quebec City|Saskatc
 id: table(`Aceh: Banda Aceh|Bali: Denpasar|Bangka Belitung Islands: Pangkalpinang|Banten: Serang|Bengkulu: Bengkulu|Central Java: Semarang|Central Kalimantan: Palangka Raya|Central Papua: Nabire|Central Sulawesi: Palu
 East Java: Surabaya|East Kalimantan: Samarinda|East Nusa Tenggara: Kupang|Gorontalo: Gorontalo|Highland Papua: Wamena|Jakarta: Jakarta|Jambi: Jambi|Lampung: Bandar Lampung|Maluku: Ambon|North Kalimantan: Tanjung Selor
 North Maluku: Sofifi|North Sulawesi: Manado|North Sumatra: Medan|Papua: Jayapura|Riau: Pekanbaru|Riau Islands: Tanjungpinang|South Kalimantan: Banjarbaru|South Papua: Merauke|South Sulawesi: Makassar
-South Sumatra: Palembang|Southeast Sulawesi: Kendari|Southwest Papua: Sorong|West Java: Bandung|West Kalimantan: Pontianak|West Nusa Tenggara: Mataram|West Papua: Manokwari|West Sulawesi: Mamuju|West Sumatra: Padang|Yogyakarta: Yogyakarta`)};
+South Sumatra: Palembang|Southeast Sulawesi: Kendari|Southwest Papua: Sorong|West Java: Bandung|West Kalimantan: Pontianak|West Nusa Tenggara: Mataram|West Papua: Manokwari|West Sulawesi: Mamuju|West Sumatra: Padang|Yogyakarta: Yogyakarta`),
+cl: table(`Arica y Parinacota: Arica|Tarapacá: Iquique|Antofagasta: Antofagasta|Atacama: Copiapó|Coquimbo: La Serena|Valparaíso: Valparaíso|Santiago Metropolitan Region: Santiago|O’Higgins: Rancagua|Maule: Talca|Ñuble: Chillán
+Biobío: Concepción|Araucanía: Temuco|Los Ríos: Valdivia|Los Lagos: Puerto Montt|Aysén: Coyhaique|Magallanes: Punta Arenas`),
+uy: table(`Artigas: Artigas|Canelones: Canelones|Cerro Largo: Melo|Colonia: Colonia del Sacramento|Durazno: Durazno|Flores: Trinidad|Florida: Florida|Lavalleja: Minas|Maldonado: Maldonado|Montevideo: Montevideo
+Paysandú: Paysandú|Río Negro: Fray Bentos|Rivera: Rivera|Rocha: Rocha|Salto: Salto|San José: San José de Mayo|Soriano: Mercedes|Tacuarembó: Tacuarembó|Treinta y Tres: Treinta y Tres`)};
 // One or two main towns
 const TOWN = {gb: table(`Bedfordshire: Bedford, Luton|Berkshire: Reading, Slough|Bristol: Bristol|Buckinghamshire: Milton Keynes, Aylesbury|Cambridgeshire: Cambridge, Peterborough|Cheshire: Chester, Warrington
 Cornwall: Truro, Falmouth|Cumbria: Carlisle, Barrow-in-Furness|Derbyshire: Derby, Chesterfield|Devon: Exeter, Plymouth|Dorset: Bournemouth, Dorchester|Durham: Durham, Darlington|East Riding of Yorkshire: Hull, Beverley
@@ -47,7 +51,8 @@ const ALSO = {'s-ca-quebec': ['Québec'], 's-ca-newfoundland-and-labrador': ['Ne
   's-gb-greater-manchester': ['Manchester'], 's-gb-outer-hebrides': ['Na h-Eileanan Siar', 'Western Isles'], 's-gb-anglesey': ['Isle of Anglesey', 'Ynys Mon'], 's-gb-scottish-borders': ['Borders'], 's-gb-highland': ['Highlands'],
   's-gb-derry-city-and-strabane': ['Derry', 'Londonderry', 'Derry and Strabane'], 's-gb-armagh-city-banbridge-and-craigavon': ['Armagh', 'Armagh Banbridge and Craigavon'], 's-gb-newry-mourne-and-down': ['Newry'], 's-gb-antrim-and-newtownabbey': ['Antrim'],
   's-gb-causeway-coast-and-glens': ['Causeway Coast'], 's-gb-fermanagh-and-omagh': ['Fermanagh'], 's-gb-lisburn-and-castlereagh': ['Lisburn'], 's-gb-ards-and-north-down': ['Ards'], 's-gb-rhondda-cynon-taf': ['Rhondda'],
-  's-id-bangka-belitung-islands': ['Bangka Belitung', 'Bangka'], 's-id-riau-islands': ['Kepri'], 'b-monserrat': ['Montserrat'], 'b-la-paternal': ['Paternal'], 'b-la-boca': ['Boca'], 'b-nueva-pompeya': ['Pompeya'], 'b-general-san-martin': ['San Martín'], 'b-san-nicolas': ['Microcentro']};
+  's-id-bangka-belitung-islands': ['Bangka Belitung', 'Bangka'], 's-id-riau-islands': ['Kepri'], 's-cl-santiago-metropolitan-region': ['Santiago', 'Santiago Metropolitan', 'Metropolitan Region', 'Región Metropolitana', 'Metropolitana', 'Región Metropolitana de Santiago'],
+  's-cl-arica-y-parinacota': ['Arica and Parinacota', 'Arica'], 's-cl-araucania': ['La Araucanía'], 's-cl-biobio': ['Bío Bío'], 's-cl-aysen': ['Aisén'], 's-cl-magallanes': ['Magellan', 'Magallanes y Antártica Chilena'], 's-cl-o-higgins': ['Libertador General Bernardo O’Higgins', 'Libertador'], 'b-monserrat': ['Montserrat'], 'b-la-paternal': ['Paternal'], 'b-la-boca': ['Boca'], 'b-nueva-pompeya': ['Pompeya'], 'b-general-san-martin': ['San Martín'], 'b-san-nicolas': ['Microcentro']};
 const NATION = {'GB-ENG': 's-gb-eng', 'GB-SCT': 's-gb-sct', 'GB-WLS': 's-gb-wls', 'GB-NIR': 's-gb-nir'};
 const round = n => n < 10 ? +n.toFixed(1) : +n.toPrecision(3);
 const F = (g, i, p = {}) => ({type: 'Feature', id: i, properties: p, geometry: g}), FC = f => ({type: 'FeatureCollection', features: f});
@@ -59,7 +64,7 @@ function build(key) {
   if (set.water?.coordinates.length) layers.water = FC([F(set.water)]);
   const t = topology(layers, key === 'us' ? 1e5 : 2e4), mid = {}; delete t.bbox;
   for (const f of feature(t, t.objects.places).features) {const r = f.geometry.coordinates.flat(f.geometry.type === 'Polygon' ? 0 : 1).sort((a, b) => b.length - a.length)[0]; mid[f.id] = [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length]}
-  const by = Object.fromEntries(P.map(p => [id(p.name), p])), span = key === 'b' ? 100 : key === 'gb' ? 8 : key === 'id' ? 3 : 1.5;
+  const by = Object.fromEntries(P.map(p => [id(p.name), p])), span = key === 'b' ? 100 : key === 'gb' || key === 'uy' ? 8 : key === 'id' || key === 'cl' ? 3 : 1.5;
   const color = colorize(Object.keys(by), i => by[i].near.map(id), (a, b) => Math.hypot((mid[a][0] - mid[b][0]) * Math.cos(mid[a][1] / 57.3), mid[a][1] - mid[b][1]) * span);
   const list = P.map(p => {
     const i = id(p.name), cap = CAP[key]?.[p.name], town = TOWN[key]?.[p.name];
@@ -71,11 +76,11 @@ function build(key) {
   const lost = t.objects.places.geometries.filter(g => !g.arcs?.length).map(g => g.id);
   console.log(key, list.length, 'places', JSON.stringify(t).length >> 10, 'KB', 'lost', lost); return {list, t};
 }
-const st = Object.fromEntries(['us', 'ca', 'id', 'gb'].map(k => [k, build(k)])), ba = build('b');
-for (const [k, tables] of [['us', CAP.us], ['ca', CAP.ca], ['id', CAP.id], ['gb', TOWN.gb], ['b', TOWN.b]]) for (const n in tables) if (!raw[k].places.some(p => p.name === n)) throw Error(`not on the map: ${n}`);
+const st = Object.fromEntries(['us', 'ca', 'id', 'cl', 'uy', 'gb'].map(k => [k, build(k)])), ba = build('b');
+for (const [k, tables] of [['us', CAP.us], ['ca', CAP.ca], ['id', CAP.id], ['cl', CAP.cl], ['uy', CAP.uy], ['gb', TOWN.gb], ['b', TOWN.b]]) for (const n in tables) if (!raw[k].places.some(p => p.name === n)) throw Error(`not on the map: ${n}`);
 for (const i in ALSO) if (!used.has(i)) throw Error('not on the map: ' + i);
 const lines = l => '[\n' + l.map(x => JSON.stringify(x)).join(',\n') + '\n]';
-fs.writeFileSync(path.join(here, '../states.js'), `// Generated by tools/build-places.py and build-places.mjs. Boundaries of the United States and Canada: Natural Earth 1:10m. United Kingdom and Indonesia: Overture Maps (ODbL).
+fs.writeFileSync(path.join(here, '../states.js'), `// Generated by tools/build-places.py and build-places.mjs. Boundaries of the United States and Canada: Natural Earth 1:10m. United Kingdom, Indonesia, Chile and Uruguay: Overture Maps (ODbL).
 const STATES = ${lines(Object.values(st).flatMap(s => s.list))};\nconst STATE_MAPS = ${JSON.stringify(Object.fromEntries(Object.entries(st).map(([k, s]) => ['s-' + k, s.t])))};\n`);
 fs.writeFileSync(path.join(here, '../baires.js'), `// Generated by tools/build-places.py and build-places.mjs. Boundaries: Overture Maps (ODbL).\nconst BARRIOS = ${lines(ba.list)};\nconst BAIRES = ${JSON.stringify(ba.t)};\n`);
 for (const f of ['states.js', 'baires.js']) console.log(f, fs.statSync(path.join(here, '..', f)).size >> 10, 'KB');
